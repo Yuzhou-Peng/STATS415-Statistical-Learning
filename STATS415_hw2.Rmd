@@ -1,0 +1,145 @@
+---
+title: "STATS 415 Homework 2"
+author: "Yuzhou Peng"
+date: "2024-01-30"
+output:
+  html_document:
+    df_print: paged
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Problem 1
+## (a)
+```{r}
+college <- read.csv("C:\\Users\\Penguin\\Desktop\\College.csv")
+```
+
+## (b)
+```{r}
+rownames(college) = college[,1]
+fix(college)
+```
+
+```{r}
+college <- read.csv("C:\\Users\\Penguin\\Desktop\\College.csv")
+college = college[,-1]
+fix(college)
+
+```
+
+## (c)
+### (i)
+```{r}
+summary(college)
+```
+
+### (ii)
+```{r}
+# We cannot include the "Private" variable.
+pairs(college[,2:11])
+```
+
+### (iii)
+```{r}
+plot(as.factor(college$Private), college$Outstate,
+     main = "Boxplot of Outstate vs. private or not",
+     ylab = "Outstate",
+     xlab = "Whether it is a private university")
+```
+
+### (iv)
+```{r}
+Elite = rep("No", nrow(college))
+Elite[college$Top10perc >50] = "Yes"
+Elite = as.factor(Elite)
+college = data.frame(college, Elite)
+
+summary(college)
+```
+
+$$\text{There are 78 elite universities.}$$
+
+```{r}
+plot(college$Elite, college$Outstate,
+     main = "Boxplot of Outstate vs. elite or not",
+     ylab = "Outstate",
+     xlab = "whether he/she is elite")
+```
+
+### (v)
+```{r}
+par(mfrow=c(2,2))
+
+hist(college$Grad.Rate,
+     freq = F)
+
+hist(college$Expend,
+     freq = F)
+
+hist(college$S.F.Ratio)
+
+hist(college$Personal)
+```
+
+### (vi)
+```{r}
+par(mfrow=c(2,2))
+
+plot(college$Elite, college$Grad.Rate)
+#The average Graduation rate with elite university is higher than that of non-elite university.
+
+plot(college$S.F.Ratio, college$Expend)
+#Low student-teacher ratio suggests higher instructional expenditure.
+
+plot(college$S.F.Ratio, college$Personal)
+
+plot(college$S.F.Ratio, college$Grad.Rate)
+#We cannot observe clear pattern between personal expense and student-teacher ratio and that between graduation rate and student-teacher ratio.
+```
+
+# Problem 2
+```{r, include=FALSE}
+library(ISLR2)
+help(Carseats)
+```
+
+## (a)
+```{r}
+model <- lm(Sales ~ US + Urban + Price, data = Carseats)
+```
+
+## (b)
+```{r}
+summary(model)
+```
+
+Interpretation:
+(1) "USYes" On average, sales in US is approximately 1.200 unit higher than non-US sales.  
+(2) "UrbanYes" On average, sales in urban areas is approximately 0.022 unit lower than that in non-urban areas.  
+(3) "Price" On average, sales increase 0.054 unit as Price decrease 1 unit.  
+
+## (c)
+$$Sales = 1.200573 * \mathbb{1}_{{US}} - 0.021916*\mathbb{1}_{Urban} - 0.054459*Price + \epsilon$$
+
+## (d)
+$$\text{Based on the result of summary(), we reject null hypothesis of } \beta_0 = 0, \beta_1 =0, \text{and } \beta_3 = 0 \text{ Since corresponding p-values are less than 0.05}.$$
+$$\text{We fail to reject the null hypothesis of } \beta_2 = 0. \text{ Since corresponding p-value is 0.936 > 0.05}$$
+
+## (e)
+```{r}
+model_small <- lm(Sales ~ US + Price, data = Carseats)
+```
+
+## (f)
+```{r}
+summary(model_small)
+summary(model)
+```
+$$\text{From the fitting result we observed, both models have almost the same }R^2 = 0.2393,\text{ indicating 23.93% of variance is explained by fitted models.}$$
+$$\text{ Low }R^2 \text{ value suggests both models are not satisfactory}$$
+$$\text{And both models fit the data equally well. But the model in (e) is simpler while the model in (a) has redundant variable.}$$

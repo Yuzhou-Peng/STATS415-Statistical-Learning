@@ -1,0 +1,118 @@
+---
+title: "STATS 415 Homework 9"
+author: "Yuzhou Peng"
+date: "2024-04-13"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(MASS)
+library(ISLR2)
+library(tree)
+library(randomForest)
+crabs <- crabs
+```
+
+# Problem 2
+
+## (a)
+```{r}
+set.seed(6789)
+
+crabs_BM <- crabs[1:50,]
+crabs_BF <- crabs[51:100,]
+crabs_OM <- crabs[101:150,]
+crabs_OF <- crabs[151:200,]
+
+train_ind <- sample(50, 40)
+
+crabs_BM_train <- crabs_BM[train_ind, ]
+crabs_BM_test <- crabs_BM[-train_ind, ]
+
+crabs_BF_train <- crabs_BF[train_ind, ]
+crabs_BF_test <- crabs_BF[-train_ind, ]
+
+crabs_OM_train <- crabs_OM[train_ind, ]
+crabs_OM_test <- crabs_OM[-train_ind, ]
+
+
+crabs_OF_train <- crabs_OF[train_ind, ]
+crabs_OF_test <- crabs_OF[-train_ind, ]
+
+crabs_train <- rbind(crabs_BM_train, crabs_BF_train, crabs_OM_train, crabs_OF_train)
+crabs_test <- rbind(crabs_BM_test, crabs_BF_test, crabs_OM_test, crabs_OF_test)
+```
+
+## (b)
+```{r}
+set.seed(6789)
+
+tree_crabs <- tree(sp ~. -index, crabs_train)
+
+cv_crabs = cv.tree(tree_crabs,FUN=prune.misclass)
+
+plot(cv_crabs$size,cv_crabs$dev / length(crabs_train),ylab="cv error", xlab="size",type="b")
+
+prune_crabs_tree = prune.misclass(tree_crabs ,best = 10)
+plot(prune_crabs_tree)
+text(prune_crabs_tree,pretty=0)
+```
+
+The cross validation gives 10 as the optimal size.  
+FL, CW, BD are used by the tree.  
+
+
+
+```{r}
+tree_pred_test = predict(prune_crabs_tree, crabs_test ,type = "class")
+test_true = factor(ifelse(crabs_test$sp == "B" ,"B","O"))
+
+tree_test_err <-  mean(tree_pred_test != test_true)
+tree_test_err
+
+tree_pred_train = predict(prune_crabs_tree, crabs_train ,type = "class")
+train_true = factor(ifelse(crabs_train$sp == "B" ,"B","O"))
+
+tree_train_err <-  mean(tree_pred_train != train_true)
+tree_train_err
+
+```
+The test error is 0.125, the train error is 0.04375
+
+## (c)
+```{r}
+set.seed(6789)
+
+rf_crabs <- randomForest(
+          sp~sex + FL + RW + CL + CW + BD,
+          data=crabs,
+          mtry=5,
+          ntree = 1000,
+          importance = TRUE)
+
+
+varImpPlot(rf_crabs)
+```
+
+Variables FL, CW and BD are the 3 most important variable in random forest which is  
+consistent with the result in tree.
+
+```{r}
+rf_pred_test = predict(rf_crabs, crabs_test ,type = "class")
+test_true = factor(ifelse(crabs_test$sp == "B" ,"B","O"))
+
+rf_test_err <-  mean(rf_pred_test != test_true)
+rf_test_err
+
+rf_pred_train = predict(rf_crabs, crabs_train ,type = "class")
+train_true = factor(ifelse(crabs_train$sp == "B" ,"B","O"))
+
+rf_train_err <-  mean(rf_pred_train != train_true)
+rf_train_err
+```
+
+Training and test error are both 0s. 

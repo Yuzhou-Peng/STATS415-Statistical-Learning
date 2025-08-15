@@ -1,0 +1,72 @@
+---
+title: "STATS 415 Homework 8"
+author: "Yuzhou Peng"
+date: "2024-04-05"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Problem 1
+```{r}
+library(ISLR2)
+library(cluster)
+```
+
+## (a)
+```{r}
+hc_complete <-  hclust(dist(USArrests), method = "complete")
+plot(hc_complete)
+```
+
+## (b)
+```{r}
+c3_complete <- cutree(hc_complete, 3)
+
+c3_complete
+```
+
+Alabama, Alaska, Arizona, California, Delaware, Florida, Illinois, Louisiana, Maryland, Michigan, Mississippi, Nevada, New Mexico, New York and North Carolina belong to the first cluster.  
+
+Arkansas, Colorado, Georgia, Massachusetts, Missouri, New Jersey, Oklahoma, Oregon, Rhode Island, Tennessee, Texas, Virginia, Washington and Wyoming belong to the second cluster.  
+
+The rest belong to the third cluster.  
+
+## (c)
+```{r}
+murder_scale <- USArrests$Murder/sd(USArrests$Murder)
+assult_scale <- USArrests$Assault/sd(USArrests$Assault)
+urbanpop_scale <- USArrests$UrbanPop/sd(USArrests$UrbanPop)
+rape_scale <- USArrests$Rape/sd(USArrests$Rape)
+
+USArrests_scale <- data.frame(Murder = murder_scale, 
+                              Assult = assult_scale,
+                              Urbanpop = urbanpop_scale,
+                              Rape = rape_scale)
+
+row.names(USArrests_scale) <- row.names(USArrests)
+
+hc_complete_scale <-  hclust(dist(USArrests_scale), method = "complete")
+c3_complete_scale <- cutree(hc_complete_scale, 3)
+
+c3_complete_scale
+```
+
+## (d)
+```{r}
+plot(hc_complete_scale)
+
+sil.complete <- silhouette(cutree(hc_complete, 3), dist = dist(USArrests))
+plot(sil.complete, main = "Unscaled")
+
+sil.complete_scale <- silhouette(cutree(hc_complete_scale, 3), dist = dist(USArrests_scale))
+plot(sil.complete_scale, main = "Scaled")
+```
+
+The scaling process eliminate the difference in rate in different kinds of crime. For example, rates of murder should naturally be lower than  
+that of ordinary assults. As a result, the clusters obtained are not well-separated when we sacle the variable.  
+
+From the silhouette plots, we see that the average silhouette width of unscaled data is 0.53, larger than that of scaled data which is 0.37.  
+Thus the data should not be scaled.

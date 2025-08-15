@@ -1,0 +1,241 @@
+---
+title: "STATS 415 Homework 5"
+author: "Yuzhou Peng"
+date: "2024-02-22"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, include=FALSE}
+library(MASS)
+library(ISLR2)
+library(caret)
+```
+
+# Problem 1
+```{r}
+training_1 <- data.frame(
+  x = c(-3,-2,0,1,-1,2,3,4,5),
+  y = c(-1,-1,-1,-1,1,1,1,1,1)
+)
+```
+
+## (a)
+For LDA, we need to specify:  
+(1) $\pi_k$ the prior probability of being classified into class k  
+$\hat\pi_{-1} = 4/9,\hat\pi_1 = 5/9$  
+(2) $\mu_k$ conditional mean of data given class k   
+$\hat\mu_{-1} = -1, \hat\mu_{1} = 2.6$  
+(3) $\sum$ the common variance of data  
+$\hat\sum = 4.457$  
+
+For QDA, we need to specify:  
+(1) $\pi_k$ the prior probability of being classified into class k  
+$\hat\pi_{-1} = 4/9,\hat\pi_1 = 5/9$  
+(2) $\mu_k$ conditional mean of data given class k  
+$\hat\mu_{-1} = -1, \hat\mu_{1} = 2.6$  
+(3) $\sum_k$ variance and covariance given class k  
+$\hat\sum_{-1} = 3.33, \hat\sum_{1} = 5.3$  
+
+## (b)
+
+For LDA, the discriminant function is given by  
+$\delta_k = log\pi_k - 1/2*\mu_k^T\sum^{-1}\mu_k + x^T\sum^{-1}\mu_k$  $\delta_{-1}(x) = -0.2243x - 0.1121$  
+$\delta_{1}(x) = -0.5831x - 0.7586$  
+
+For QDA, the discriminant function is given by  
+$\delta_k = -1/2(x-\mu_k)^T\sum^{-1}_k(x-\mu_k) + log\pi_k$  
+$\delta_{-1}(x) = -0.5log(3.33) - 0.5(x+1)^2/3.33$  
+$\delta_{1}(x) = -0.5log(5.3) - 0.5(x-2.6)^2/5.3$  
+
+## (c)
+```{r}
+#Compute the training error for LDA
+lda1 <- lda(y~x, data = training_1)
+
+
+
+lda_train_result_1 <- predict(lda1, training_1)$class
+lda_training_error_1 <-  mean(training_1$y != lda_train_result_1)
+
+lda_training_error_1
+```
+
+```{r}
+#Compute the training error for QDA
+qda1 <- qda(y~x, data = training_1)
+
+
+
+qda_train_result_1 <- predict(qda1, training_1)$class
+qda_training_error_1 <-  mean(training_1$y != qda_train_result_1)
+
+qda_training_error_1
+```
+
+## (d)
+```{r}
+test_1 <- data.frame(
+  x = c(-1.5,-1,0,1,0.5,1,2.5,5),
+  y = c(-1,-1,-1,-1,1,1,1,1)
+)
+
+#Compute the test error for LDA
+lda_test_result_1 <- predict(lda1, test_1)$class
+lda_test_error_1 <-  mean(test_1$y != lda_test_result_1)
+
+lda_test_error_1
+```
+```{r}
+#Compute the test error for QDA
+qda_test_result_1 <- predict(qda1, test_1)$class
+qda_test_error_1 <-  mean(test_1$y != qda_test_result_1)
+
+qda_test_error_1
+```
+
+## (e)
+```{r}
+# Test if data in different classes have the same variance
+
+# Compute the sample variance of x given y = 1
+var_training_1 <- var(training_1$x[which(training_1$y == 1)])
+var_training_1
+
+#Compute the sample variance of x given y = -1
+var_training_0 <- var(training_1$x[which(training_1$y == -1)])
+var_training_0
+
+f_stats <- var_training_0/var_training_1
+f_stats
+
+# Compare with the critical F value
+qf(0.95, df1 = 3, df2 = 4)
+```
+`f_stats` is less than the critical value, we fail to reject the null hypothesis that  
+the two sets of data have different variance. Therefore, it is reasonable to assume  
+a common variance across different sets, and LDA is better.
+
+# Problem 2
+
+## (a)
+```{r}
+mpg01 <- Auto$mpg > median(Auto$mpg)
+
+mpg01 <- 1*mpg01
+
+Auto_new <- data.frame(
+  Auto,
+  mpg01 = mpg01
+)
+```
+
+## (b)
+```{r}
+# Scatter plots
+par(mfrow = c(3, 3))
+
+plot(Auto_new$mpg, Auto_new$mpg01)
+plot(Auto_new$cylinders, Auto_new$mpg01)
+plot(Auto_new$displacement, Auto_new$mpg01)
+plot(Auto_new$horsepower, Auto_new$mpg01)
+plot(Auto_new$weight, Auto_new$mpg01)
+plot(Auto_new$acceleration, Auto_new$mpg01)
+plot(Auto_new$year, Auto_new$mpg01)
+plot(Auto_new$origin, Auto_new$mpg01)
+
+
+```
+
+```{r}
+# Box plots
+par(mfrow = c(3, 3))
+
+plot(as.factor(Auto_new$mpg01), Auto_new$mpg, main = "mpg")
+plot(as.factor(Auto_new$mpg01), Auto_new$cylinders, main = "cylinders")
+plot(as.factor(Auto_new$mpg01), Auto_new$displacement, main = "displacement")
+plot(as.factor(Auto_new$mpg01), Auto_new$horsepower, main = "horsepower")
+plot(as.factor(Auto_new$mpg01), Auto_new$weight, main = "weight")
+plot(as.factor(Auto_new$mpg01), Auto_new$acceleration, main = "acceleration")
+plot(as.factor(Auto_new$mpg01), Auto_new$year, main = "year")
+plot(as.factor(Auto_new$mpg01), Auto_new$origin, main = "origin")
+```
+
+Observe scatter plots and box plots above, variables `cylinders`, `displacement`,`horsepower`and `weight` are    
+most likely useful in predicting `mpg01` because values of these variables have very little overlap  
+given different values in `mpg01`.  
+
+We discard `mpg` because it is meaningless if we use it to predict `mpg01`  
+Other variables have a lot overlap.  
+
+## (c)
+```{r}
+set.seed(415)
+training_indices <- sample(1:nrow(Auto), size = 0.75 * nrow(Auto))
+
+
+#Construct train and test set
+train_2 <- Auto_new[training_indices, ]
+test_2 <- Auto_new[-training_indices, ]
+```
+
+## (d)
+```{r}
+lda_2 <- lda(mpg01 ~ cylinders + displacement + horsepower + weight, data = train_2)
+
+#Compute the test error for LDA
+lda_test_result_2 <- predict(lda_2, test_2)$class
+lda_test_error_2 <-  mean(test_2$mpg01 != lda_test_result_2)
+
+lda_test_error_2
+```
+
+## (e)
+```{r}
+qda_2 <- qda(mpg01 ~ cylinders +displacement + horsepower + weight, data = train_2)
+
+#Compute the test error for QDA
+qda_test_result_2 <- predict(qda_2, test_2)$class
+qda_test_error_2 <-  mean(test_2$mpg01 != qda_test_result_2)
+
+qda_test_error_2
+```
+
+## (f)
+```{r}
+glm_2 <- glm(mpg01 ~ cylinders + displacement + horsepower + weight, data = train_2)
+
+test_glm_probs <- predict(glm_2, test_2, type = "response")
+
+test_glm_class <- ifelse(test_glm_probs > 0.5, 1,0)
+
+# Compute the test error
+glm_test_error <-  mean(test_glm_class != test_2$mpg01)
+glm_test_error
+```
+## (g)
+```{r}
+
+
+knn_test_error_vec <- c()
+tuning_parameter <- c(1,3,5,8,10,15,20,30,50,80,120,150,180) 
+
+for (i in tuning_parameter){
+  knn_model <- knn3(factor(mpg01, levels = c(0, 1)) ~ cylinders + displacement + horsepower + weight, data = train_2, k = i)
+  test_class <- predict(knn_model, test_2, type = "class")
+  test_error <- mean(test_class != factor(test_2$mpg01, levels = c(0,1)))
+  knn_test_error_vec <- append(knn_test_error_vec, test_error)
+}
+
+knn_test_error_vec
+
+plot(x=tuning_parameter, y = knn_test_error_vec, type = "l", col = "blue",
+     xlab = "K",
+     ylab = "Test Error")
+```
+
+Among the choice in tuning parameters, when K = 20, 30, 80 and 120, have  
+the lowest test error

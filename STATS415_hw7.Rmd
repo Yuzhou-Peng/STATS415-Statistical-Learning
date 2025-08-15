@@ -1,0 +1,174 @@
+---
+title: "STATS 415 Homework 7"
+author: "Yuzhou Peng"
+date: "2024-03-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(ISLR2)
+library(boot)
+library(splines)
+
+```
+# Problem 1
+
+## (a)
+```{r}
+model_a <- lm(nox ~ poly(dis, 3, raw = T), data = Boston)
+summary(model_a)
+
+model_formula <- function(x, degree){
+  mod <- lm(nox ~ poly(dis, degree, raw = T), data = Boston)
+  X <- c()
+  model_coef <- as.numeric(coef(mod))
+  for (i in 1:length(model_coef)){
+    predictor <- x^(i-1)
+    X[i] = predictor
+  }
+  func_val <- sum(model_coef * X)
+  return(func_val)
+}
+
+step <- seq(0,15, by = 0.01)
+
+
+
+plot(Boston$dis, Boston$nox, xlab = "dis", ylab = "nox")
+
+model_a_step <- c()
+for (i in 1:length(step)){
+  model_a_val <- model_formula(step[i], 3)
+  model_a_step[i] <- model_a_val
+}
+
+lines(step, model_a_step, col = "blue")
+
+
+```
+The output from summary suggest every coefficient is significant.  
+Multiple R-sqaured is 0.7148 which means the model is a good fit.  
+
+
+## (b)
+```{r}
+par(mfrow = c(3,4))
+
+
+for (j in 1:10){
+  model_step <- c()
+  for (i in 1:length(step)){
+    model_val <- model_formula(step[i], j)
+    model_step[i] <- model_val
+  }
+  plot(Boston$dis, Boston$nox, xlab = "dis", ylab = "nox", main = paste("polynomial degree ", j))
+  lines(step, model_step , col = "blue")
+}
+
+for (i in 1:10){
+  mod <- lm(nox ~ poly(dis, i, raw = T), data = Boston)
+  print(paste("The RSS of polynomial model with degree", i, "is", deviance(mod) ))
+}
+
+```
+To avoid confusion, we plot 10 polynomial fits separately.  
+The RSS associated with model with degree increasing from 1 to 3 drops sharply from 2.76 to 1.93.  
+However, when degree >= 3, RSS drops very slowly, from 1,93 to 1.83.  
+
+## (c)
+```{r}
+study_data <- data.frame(dis = Boston$dis,
+                         nox = Boston$nox)
+
+
+cv_result <- c()
+for (j in 1:10) {
+  err_cv <- c()
+  for (i in 1:nrow(study_data)) {
+    train <- study_data[-i,]
+    test <- study_data[i,]
+    model_cv <- lm(nox ~ poly(dis, j, raw = T), data = train)
+    test_fit <- as.numeric(predict(model_cv, test))
+    err_sq_cv <- (test_fit - study_data$nox[i])^2
+    err_cv[i] <- err_sq_cv
+  }
+  cv_result[j] <- mean(err_cv)
+}
+
+
+plot(cv_result, type = "l", xlab = "degree of polynomial model", ylab = "MSE")
+which.min(cv_result)
+```
+
+We apply LOOCV for cross validation. The result gives us 3 as the optimal degree of polynomial to fit.  
+
+## (d)
+```{r}
+dis.grid <- seq(from = min(Boston$dis), to = max(Boston$dis), by = 0.01)
+
+splines_d <- lm(nox ~ bs(dis, df = 4), data = study_data)
+summary(splines_d)
+deviance(splines_d)
+
+preds <- predict(splines_d, newdata = data.frame(dis = dis.grid))
+plot(study_data$dis, study_data$nox, cex = .5, col = "grey",
+xlab = "dis", ylab = "nox")
+lines(dis.grid, preds, lwd = 2)
+```
+
+
+The output from summary suggest every coefficient is significant.  
+Multiple R-sqaured is 0.7164 which means the model is a good fit.  
+With df = 4, there are 3 knots. From the plot, we put the knots on roughly dis = 4, dis = 6 and dis = 8.  
+
+## (e)
+```{r}
+par(mfrow = c(3,4))
+
+for (i in 3:12){
+  splines <- lm(nox ~ bs(dis, df = i), data = study_data)
+  preds <- predict(splines_d, newdata = data.frame(dis = dis.grid))
+  plot(study_data$dis, study_data$nox, cex = .5, col = "grey",
+  xlab = "age", ylab = "wage")
+  lines(dis.grid, preds, lwd = 2)
+}
+
+for (i in 3:12){
+  mod <- lm(nox ~ bs(dis, df = i), data = Boston)
+  print(paste("The RSS splines model with degree of freedom", i, "is", deviance(mod) ))
+}
+```
+
+
+We select degree of freedom from 3 to 12 to plot because the bs() function output 3 as the smallest number of df.  
+The RSS drops slowly from 1.93 to 1.79 as df increasing from 3 to 12.  
+
+## (f)
+```{r}
+cv_result <- c()
+for (j in 3:12) {
+  err_cv <- c()
+  for (i in 1:nrow(study_data)) {
+    train <- study_data[-i,]
+    test <- study_data[i,]
+    model_cv <- lm(nox ~ bs(dis, df = j), data = train)
+    test_fit <- as.numeric(predict(model_cv, test))
+    err_sq_cv <- (test_fit - study_data$nox[i])^2
+    err_cv[i] <- err_sq_cv
+  }
+  cv_result[j] <- mean(err_cv)
+}
+
+
+plot(cv_result, type = "l", xlab = "degree of freedom", ylab = "MSE")
+which.min(cv_result)
+```
+
+
+We apply LOOCV for cross validation.  
+
+The CV process gives 10 as the optimal df to fit the splines model.

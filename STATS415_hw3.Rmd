@@ -1,0 +1,125 @@
+---
+title: "STATS 415 Homework 3"
+author: "Yuzhou Peng"
+date: "2024-02-07"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Problem 1
+
+## (a)
+We will expect the cubic model to present lower training RSS. Given the true relationship between y and x is linear,  
+the cubic model has already contained linear terms. Meanwhile, it has quadratic and cubic terms which allow the model  
+to explain variance in data that cannot be explained by just linear model. Thus the residuals become smaller.
+
+## (b)
+We will expect the linear model to present lower test RSS. The true relationship between y and x is linear.  
+If we fit the cubic model, we have the risk of over-fitting. For example, When the test x is far from the training set,  
+cubic model will explode to large number while the true value may not, creating large error.
+
+## (c)
+We will expect the cubic model to present lower training RSS. The true relationship is unknown.   
+the cubic model has already contained linear terms and have quadratic and cubic terms in addition  
+while linear model only has linear term. Follow similar logic in (a) we conclude cubic model is expected  
+to have lower training RSS
+
+## (d)
+There is no information to tell. We don't know the true relation and also how far the relation is from linear. And thus we don't know  
+if the cubic model is an over-fitting or under-fitting one
+ 
+
+
+
+# Problem 2
+```{r, include=FALSE}
+library(ISLR2)
+View(Carseats)
+```
+
+## (a)
+```{r}
+model_full <- lm(Sales ~ CompPrice + Income + Advertising + Population + Price + as.factor(ShelveLoc) + Age + Education + as.factor(Urban) + as.factor(US),
+                 data = Carseats)
+
+summary(model_full)
+```
+Coefficents:  
+1. `CompPrice` 0.0928153  
+2. `Income` 0.0158028  
+3. `Advertising` 0.1230951  
+4. `Population` 0.0002079  
+5. `Price` -0.0953579  
+6. `ShelveLog` (1) `Good` 4.8501827 (2) `Medium` 1.9567148 (3) `Bad` 0  
+7. `Age` -0.0460452  
+8. `Education` -0.0211018  
+9. `Urban` (1) `Yes` 0.1228864 (2) `No` 0  
+10. `US` (1) `Yes` -0.1840928 (2) `No` 0  
+`Intercept` 5.6606231  
+Goodness of fit:   
+The multiple R-squared is 0.8734, suggesting about 87.34% of the variance can be explained by the linear model.
+
+## (b)
+The variables `CompPrice`, `Income`, `Advertising`, `Price`, `ShelveLog` and `Age` have significant p-value.  
+The p-value of variable `Urban` corresponds to the hypothesis H0: The coefficient corresponding to variable `Urban` is 0.  
+That is to say: Whether the the store is in urban or rural areas does not affect sales.  
+And according to the observed p-value, we fail to reject the hypothesis.
+
+## (c)
+```{r}
+model_reduced <- lm(Sales ~ CompPrice + Income + Advertising + Price + as.factor(ShelveLoc) + Age,
+                  data = Carseats)
+
+summary(model_reduced)
+summary(model_full)
+```
+The R-squared value of full model is 0.8734 and that of reduced model is 0.872.    
+Full model fits the training set slightly better than reduced model does.
+
+## (d)
+```{r}
+anova(model_reduced, model_full)
+```
+The result of ANOVA table suggests that there is no enough evidence to reject the  
+hypothesis that we should exclude the variables `Population`, `Urban` and `US`.  
+That is to say, reduced model is a better model without redundancy.
+
+## (e)
+
+$$
+Sales = 5.475226 + 0.092571*CompPrice +0.015785*Income +0.115903*Advertising - 0.095319*Price +\\
+4.8501827*\mathbb{1}_{ShelveLoc = Good} + 1.9567148*\mathbb{1}_{ShelveLoc = Medium} - 0.046128*Age + \epsilon
+$$
+
+Interpretation of coefficients:  
+(1) `ShelveLoc` On average the variable with level `Good` has 4.8501827 more unit of `Sales` and variable with level `Medium` has 1.9567148 more unit of `Sales` compared to level `Bad`.  
+(2) `CompPrice` On average, `Sales` increases 0.092571 unit as variable `CompPrice` increases 1 unit.  
+(3) `Income`  On average, `Sales` increases 0.015785 unit as variable `Income` increases 1 unit.  
+(4) `Advertising`  On average, `Sales` increases 0.115903 unit as variable `Advertising` increases 1 unit.  
+(5) `Price`  On average, `Sales` decreases 0.095319 unit as variable `Price` increases 1 unit.   
+(6) `Age`  On average, `Sales` decreases 0.046128 unit as variable `Age` increases 1 unit.
+
+## (f)
+```{r}
+model_interact <- lm(Sales ~ CompPrice + Income + Advertising + Price * as.factor(ShelveLoc) + Age,
+                  data = Carseats)
+summary(model_interact)
+```
+
+Coefficients and interpretation:  
+`Price:as.factor(ShelveLoc)Good` On average, `Sales` increases 0.005619 unit as interaction term of `Price` and `ShelveLoc` at `Good` level increases 1 unit.  
+`Price:as.factor(ShelveLoc)Medium` On average, `Sales` increases 0.003650 unit as interaction term of `Price` and `ShelveLoc` at `Mediium` level increases 1 unit.
+
+
+The corresponding p-values: 0.3730  (level `Good`) and 0.4984 (level `Medium`) which are larger than 0.05, suggest the interaction terms are not necessary.
+
+## (g)
+```{r}
+anova(model_reduced, model_interact)
+```
+
+According to result of ANOVA table, the p-value is 0.6593 >> 0.05, we fail to reject the hypothesis that  
+we should exclude the interaction terms. That is to say, the interaction terms are not needed.

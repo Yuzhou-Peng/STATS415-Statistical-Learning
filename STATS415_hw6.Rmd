@@ -1,0 +1,76 @@
+---
+title: "STATS 415 Homework 6"
+author: "Yuzhou Peng"
+date: "2024-03-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(ISLR2)
+```
+
+# Problem 1
+
+## (a)
+```{r}
+model_a <- glm(Direction ~ Lag1 + Lag2, data = Weekly, family = binomial)
+
+summary(model_a)
+```
+
+From the result, we observe `Lag2` is a significant predictor while `Lag1` is insignificant.
+
+## (b)
+```{r}
+newdat_b <- Weekly[-1,]
+
+model_b <- glm(Direction ~ Lag1 + Lag2, data = newdat_b, family = binomial)
+summary(model_b)
+
+
+```
+
+Similar to what we saw in (a), we observe `Lag2` is a significant predictor while `Lag1` is insignificant.
+
+## (c)
+```{r}
+test_b <- Weekly[1,]
+
+test_b_probs <- predict(model_b, test_b, type = "response")
+
+test_b_class <- ifelse(test_b_probs > 0.5, "Up", "Down")
+
+test_b_class == test_b$Direction
+```
+
+No, the result is not correctly classified.
+
+## (d)
+```{r}
+n <- nrow(Weekly)
+result = c()
+
+for (i in 1:n){
+  train_iter <- Weekly[-i,]
+  test_iter <- Weekly[i,]
+  model_iter <- glm(Direction ~ Lag1 + Lag2, data = train_iter, family = binomial)
+  prob_iter <- predict(model_iter, test_iter, type = "response")
+  class_iter <- ifelse(prob_iter > 0.5, "Up", "Down")
+  result_iter <- 1*(class_iter != test_iter$Direction)
+  result <- append(result, result_iter)
+}
+```
+
+## (e)
+```{r}
+
+loocv_error <- mean(result)
+loocv_error
+```
+
+The test error is 0.45 which is unacceptable because random guesses yields expected error of 0.5.  
+The test error suggests the classification result by logistic regression has only slight improvement compared to random guess.

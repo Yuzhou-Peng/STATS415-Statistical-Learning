@@ -1,0 +1,542 @@
+---
+title: "STATS415 Final Project"
+author: "Jiayu Feng, Sienna Mao, Yuzhou Peng"
+date: "2024-04-09"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r, include=FALSE}
+library(ggplot2)
+library(tidyverse)
+library(gridExtra)
+library(statmod)
+library(xtable)
+library(MASS)
+library(ROCR)
+library(GGally)
+library(caret)
+library(randomForest)
+library(glmnet)
+library(glmnet)
+library(knitr)
+```
+
+```{r}
+#data <- read.csv("~/Desktop/STATS\ 415/stats415_final_project/data.csv")
+#data <- read.csv("C:\\Users\\Penguin\\Desktop\\STATS415_project_data.csv")
+data <- read.csv("~/Desktop/STATS\ 415/stats415_final_project/data.csv")
+```
+
+## Abstract
+
+## Section 1: Introduction
+
+## Section 2: Data
+
+```{r}
+dim(data)
+sum(is.na(data))
+```
+
+```{r}
+colnames(data)[colnames(data) == "RIAGENDR"] <- "Gender"
+colnames(data)[colnames(data) == "RIDAGEYR"] <- "Age"
+colnames(data)[colnames(data) == "RIDRETH1"] <- "Ethnicity"
+colnames(data)[colnames(data) == "DMDBORN4"] <- "Born"
+colnames(data)[colnames(data) == "DMDEDUC2"] <- "Education"
+colnames(data)[colnames(data) == "DMDMARTZ"] <- "Marital_Status"
+colnames(data)[colnames(data) == "INDFMPIR"] <- "Income_Ratio"
+colnames(data)[colnames(data) == "BMXBMI"] <- "BMI"
+colnames(data)[colnames(data) == "INDFMMPC"] <- "Income_Poverty"
+colnames(data)[colnames(data) == "ALQ111"] <- "Alcohol_Ever"
+colnames(data)[colnames(data) == "ALQ121"] <- "Alcohol_Frequency"
+colnames(data)[colnames(data) == "ALQ151"] <- "Heavy_Drinker"
+colnames(data)[colnames(data) == "BPQ020"] <- "High_Blood_Pressure"
+colnames(data)[colnames(data) == "BPQ080"] <- "High_Cholesterol"
+colnames(data)[colnames(data) == "DBQ700"] <- "Diet_Quality"
+colnames(data)[colnames(data) == "DBQ197"] <- "Milk_Consumption"
+colnames(data)[colnames(data) == "DBD895"] <- "Meals_Outside"
+colnames(data)[colnames(data) == "DBD905"] <- "Ready_To_Eat"
+colnames(data)[colnames(data) == "DBD910"] <- "Frozen_Meals"
+colnames(data)[colnames(data) == "SMQ020"] <- "Smoking"
+colnames(data)[colnames(data) == "DIQ010"] <- "Diabetes"
+colnames(data)[colnames(data) == "MCQ010"] <- "Asthma"
+colnames(data)[colnames(data) == "MCQ053"] <- "Anemia_Treatment"
+colnames(data)[colnames(data) == "MCQ092"] <- "Blood_Transfusion"
+```
+
+```{r, fig.asp = 0.3, fig.cap="depressed (1) or not depressed (0)"}
+ggplot(data, aes(x=depressed)) + geom_bar(fill='lightblue', col = 'black') + theme_bw()
+```
+
+```{r}
+p1 <- ggplot(data, aes(x=Gender)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p2 <- ggplot(data, aes(x=Age)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p3 <- ggplot(data, aes(x=Ethnicity)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p4 <- ggplot(data, aes(x=Born)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p5 <- ggplot(data, aes(x=Education)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p6 <- ggplot(data, aes(x=Marital_Status)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p7 <- ggplot(data, aes(x=Income_Ratio)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p8 <- ggplot(data, aes(x=BMI)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p9 <- ggplot(data, aes(x=Income_Poverty)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p10 <- ggplot(data, aes(x=Alcohol_Ever)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p11 <- ggplot(data, aes(x=Alcohol_Frequency)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p12 <- ggplot(data, aes(x=Heavy_Drinker)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p13 <- ggplot(data, aes(x=High_Blood_Pressure)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p14 <- ggplot(data, aes(x=High_Cholesterol)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p15 <- ggplot(data, aes(x=Diet_Quality)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p16 <- ggplot(data, aes(x=Diet_Quality)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p17 <- ggplot(data, aes(x=Meals_Outside)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p18 <- ggplot(data, aes(x=Ready_To_Eat)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p19 <- ggplot(data, aes(x=Frozen_Meals)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p20 <- ggplot(data, aes(x=Smoking)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p21 <- ggplot(data, aes(x=Diabetes)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p22 <- ggplot(data, aes(x=Asthma)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p23 <- ggplot(data, aes(x=Anemia_Treatment)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p24 <- ggplot(data, aes(x=Blood_Transfusion)) + geom_bar(fill='lightblue', col = 'black') + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+grid.arrange(p1, p2, p3, p4, p5,
+             p6, p7, p8, p9, p10,
+             p11, p12, p13, p14, p15,
+             p16, p17, p18, p19, p20,
+             p21, p22, p23, p24,
+             ncol=6)
+```
+
+```{r, message=FALSE}
+data$depressed <- as.factor(data$depressed)
+df <- subset(data, select = c("depressed", "Age", "Income_Ratio", "BMI", "Meals_Outside", "Ready_To_Eat", "Frozen_Meals"))
+df %>% ggpairs(aes(fill = depressed)) + theme_bw() +
+  theme(axis.text.x = element_text(size = 2.4), 
+        axis.text.y = element_text(size = 6))
+```
+
+```{r}
+data$Gender <- as.factor(data$Gender)
+data$Ethnicity <- as.factor(data$Ethnicity)
+data$Born <- as.factor(data$Born)
+data$Education <- as.factor(data$Education)
+data$Marital_Status <- as.factor(data$Marital_Status)
+data$Income_Poverty <- as.factor(data$Income_Poverty)
+data$Alcohol_Frequency <- as.factor(data$Alcohol_Frequency)
+data$Heavy_Drinker <- as.factor(data$Heavy_Drinker)
+data$High_Blood_Pressure <- as.factor(data$High_Blood_Pressure)
+data$High_Cholesterol <- as.factor(data$High_Cholesterol)
+data$Diet_Quality <- as.factor(data$Diet_Quality)
+data$Diet_Quality <- as.factor(data$Diet_Quality)
+data$Smoking <- as.factor(data$Smoking)
+data$Diabetes <- as.factor(data$Diabetes)
+data$Asthma <- as.factor(data$Asthma)
+data$Anemia_Treatment <- as.factor(data$Anemia_Treatment)
+data$Blood_Transfusion <- as.factor(data$Blood_Transfusion)
+```
+
+## Section 3: Methods
+
+### 3.1: Logistic Regression with Lasso
+
+### 3.2: Random Forest
+
+### 3.3: Quadratic Discriminant Analysis (QDA)
+
+## Section 4: Modeling & Inference
+
+### 4.1: Logistic Regression with Lasso
+
+```{r}
+set.seed(100)
+
+# Convert data to matrix format
+X <- model.matrix(depressed ~ Gender + Age + Ethnicity + Born + Education + Marital_Status + Income_Ratio + BMI + Income_Poverty + Alcohol_Frequency + Heavy_Drinker + High_Blood_Pressure + High_Cholesterol + Diet_Quality + Diet_Quality + Meals_Outside + Ready_To_Eat + Frozen_Meals + Smoking + Diabetes + Asthma + Anemia_Treatment + Blood_Transfusion, data = data)
+y <- data$depressed
+
+# Set up Lasso logistic regression model with 10-fold cross-validation
+lasso_model <- cv.glmnet(X, y, family = "binomial", alpha = 1, type.measure = "class", nfolds = 10)
+
+# Plot cross-validation results
+plot(lasso_model)
+
+# Get the optimal lambda value
+optimal_lambda <- lasso_model$lambda.min
+optimal_lambda
+```
+
+```{r}
+# Fit the final model with the optimal lambda
+final_model <- glmnet(X, y, family = "binomial", alpha = 1, lambda = optimal_lambda)
+
+# Extract coefficient estimates for the optimal lambda
+coefficients <- coef(final_model, s = optimal_lambda)
+
+# Print the coefficient estimates
+print(coefficients)
+```
+
+```{r}
+# Obtain predicted probabilities
+y_pred_prob <- predict(lasso_model, newx = X, s = "lambda.min", type = "response")
+
+# Convert probabilities to class labels (0 or 1)
+y_pred <- ifelse(y_pred_prob > 0.5, 1, 0)
+
+# Calculate misclassification error
+misclassification_error <- mean(y_pred != y)
+misclassification_error
+
+# Create confusion matrix
+conf_matrix <- confusionMatrix(factor(y_pred, levels = c(0, 1)), factor(y, levels = c(0, 1)))
+conf_matrix
+```
+
+```{r}
+y_pred <- ifelse(y_pred_prob > 0.1, 1, 0)
+
+misclassification_error <- mean(y_pred != y)
+misclassification_error
+
+conf_matrix <- confusionMatrix(factor(y_pred, levels = c(0, 1)), factor(y, levels = c(0, 1)))
+conf_matrix
+```
+
+```{r}
+# Create prediction object
+pred_lasso <- prediction(y_pred_prob, y)
+
+# Calculate performance (TPR vs FPR)
+perf_lasso <- performance(pred_lasso, "tpr", "fpr")
+
+# Calculate AUC
+auc_lasso <- performance(pred_lasso, "auc")@y.values[[1]]
+auc_lasso
+```
+
+```{r}
+# Plot ROC curve
+roc_df <- data.frame(fpr = perf_lasso@x.values[[1]],
+                     tpr = perf_lasso@y.values[[1]])
+
+ggplot(roc_df, aes(x = fpr, y = tpr)) +
+  geom_line(lwd = 1.5) +
+  geom_abline(slope = 1, intercept = 0, lty = 2, lwd = 1.5) +
+  labs(x = "False positive rate (1 - Specificity)",
+       y = "True positive rate (Sensitivity)") +
+  theme_classic()
+```
+
+### 4.2: Random Forest
+
+#### 4.2.1 train and test set construction
+
+```{r}
+set.seed(100)
+N <- nrow(data)
+train_prop <- 0.7
+train_idx <- sample(seq(N), size = round(N * train_prop))
+test_idx <- seq(N)[-train_idx]
+data_train <- data[train_idx,]
+data_test <- data[test_idx,]
+```
+
+#### 4.2.2 Cross validation and tuning
+
+```{r}
+mtry_values <- c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+errors <- numeric(length(mtry_values))
+
+for (i in seq_along(mtry_values)) {
+  rf_model <- randomForest(depressed ~ Gender + Age + Ethnicity + Born + Education + Marital_Status + Income_Ratio + BMI + Income_Poverty + Alcohol_Frequency + Heavy_Drinker + High_Blood_Pressure + High_Cholesterol + Diet_Quality + Diet_Quality + Meals_Outside + Ready_To_Eat + Frozen_Meals + Smoking + Diabetes + Asthma + Anemia_Treatment + Blood_Transfusion,
+                           data = data_train,
+                           mtry = mtry_values[i],
+                          ntree = 1000)
+  rf_train_pred <- predict(rf_model, data_test)
+  errors[i] <- mean(rf_train_pred != data_test$depressed)
+}
+```
+
+```{r}
+plot(mtry_values, errors, type = "l", xlab = "mtry values", ylab = "Test Error",
+     main = "Plot of test errors v.s. mtry values")
+```
+
+```{r}
+best_mtry_index <- which.min(errors)
+best_mtry <- mtry_values[best_mtry_index]
+best_mtry
+```
+
+```{r}
+best_mtry_index <- which.min(errors)
+best_mtry <- mtry_values[best_mtry_index]
+
+
+m2_1 <- randomForest(depressed ~ Gender + Age + Ethnicity + Born + Education + Marital_Status + Income_Ratio + BMI + Income_Poverty + Alcohol_Frequency + Heavy_Drinker + High_Blood_Pressure + High_Cholesterol + Diet_Quality + Diet_Quality + Meals_Outside + Ready_To_Eat + Frozen_Meals + Smoking + Diabetes + Asthma + Anemia_Treatment + Blood_Transfusion,
+                         data = data_train,
+                         mtry = 1,
+                         ntree = 1000
+                         )
+
+varImpPlot(m2_1, main = "Importance plot of random forest")
+
+rf_train_pred <- predict(m2_1, data_train)
+rf_train_error <- mean(rf_train_pred != data_train$depressed)
+cat("Random Forest Training Error:", rf_train_error, "\n")
+
+rf_test_pred <- predict(m2_1, data_test)
+rf_test_error <- mean(rf_test_pred != data_test$depressed)
+cat("Random Forest Test Error:", rf_test_error, "\n")
+```
+
+```{r}
+test_result_table <- table(predicted = rf_test_pred, actual = data_test$depressed)
+test_result_table
+
+
+rf_false_negative <- test_result_table[1,2]/sum(test_result_table[,2])
+rf_false_negative # False nagative error is 100%
+```
+
+### 4.3: Quodratic Discriminant Analysis
+
+#### QDA model with all predictors except Alcohol_Ever
+
+```{r}
+m3_1 <- qda(depressed ~ Gender + Age + Ethnicity + Born + Education + Marital_Status + Income_Ratio + BMI + Income_Poverty + Alcohol_Frequency + Heavy_Drinker + High_Blood_Pressure + High_Cholesterol + Diet_Quality + Diet_Quality + Meals_Outside + Ready_To_Eat + Frozen_Meals + Smoking + Diabetes + Asthma + Anemia_Treatment + Blood_Transfusion, data = data_train)
+```
+
+```{r}
+# Train error
+m3_1_pred_train <- predict(m3_1, data_train)$class
+m3_1_train_error <- mean(m3_1_pred_train != data_train$depressed)
+m3_1_train_error
+
+# Test error
+m3_1_pred_test <- predict(m3_1, data_test)$class
+m3_1_test_error <- mean(m3_1_pred_test != data_test$depressed)
+m3_1_test_error
+```
+
+#### QDA with predictors selected by logistic regression with lasso
+
+```{r}
+m3_2 <- qda(depressed ~ Gender + Age + Ethnicity + Born + (Education == "2") + (Education == "5") + Marital_Status + Income_Ratio + BMI + (Income_Poverty == "3") + Alcohol_Frequency + Heavy_Drinker + High_Blood_Pressure + High_Cholesterol + Diet_Quality + Ready_To_Eat + Frozen_Meals + Smoking + Diabetes + Asthma + Anemia_Treatment + Blood_Transfusion, data = data_train)
+```
+
+```{r}
+# Train error
+m3_2_pred_train <- predict(m3_2, data_train)$class
+m3_2_train_error <- mean(m3_2_pred_train != data_train$depressed)
+m3_2_train_error
+
+# Test error
+m3_2_pred_test <- predict(m3_2, data_test)$class
+m3_2_test_error <- mean(m3_2_pred_test != data_test$depressed)
+m3_2_test_error
+```
+
+#### QDA with predictors selected by random forest (top 10 predictors)
+
+```{r}
+m3_3 <- qda(depressed ~ Income_Ratio + Alcohol_Frequency + BMI + Age + Meals_Outside + Diet_Quality + Frozen_Meals + Education + Ethnicity + Ready_To_Eat, data = data_train)
+```
+
+```{r}
+# Train error
+m3_3_pred_train <- predict(m3_3, data_train)$class
+m3_3_train_error <- mean(m3_3_pred_train != data_train$depressed)
+m3_3_train_error
+
+# Test error
+m3_3_pred_test <- predict(m3_3, data_test)$class
+m3_3_test_error <- mean(m3_3_pred_test != data_test$depressed)
+m3_3_test_error
+```
+
+```{r}
+#Table for the first model (24 predictors)
+table(predicted = m3_1_pred_test, actual = data_test$depressed)
+#Table for the second model (predictors selected by logistic regression)
+table(predicted = m3_2_pred_test, actual = data_test$depressed)
+#Table for the third model (5 most relavant predictors from random forest)
+table(predicted = m3_3_pred_test, actual = data_test$depressed)
+```
+
+```{r}
+90 / (90 + 1441)
+207 / (207 + 57)
+
+85 / (85 + 1439)
+209 / (209 + 62)
+
+86 / (86 + 1448)
+200 / (200 + 61)
+```
+
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m3_1_false_positive <- c()
+m3_1_false_negative <- c()
+m3_1_total_error <- c()
+m3_1_posterior_0 <- predict(m3_1, data_test)$posterior[,1]
+m3_1_posterior_1 <- predict(m3_1, data_test)$posterior[,2]
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m3_1_posterior_1[j]/(m3_1_posterior_1[j] + m3_1_posterior_0[j])
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m3_1_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m3_1_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m3_1_total_error_i <- (result_table[2,1] + result_table[1,2])/nrow(data_test)
+  m3_1_false_positive[i] <- m3_1_false_positive_i
+  m3_1_false_negative[i] <- m3_1_false_negative_i
+  m3_1_total_error[i] <- m3_1_total_error_i
+}
+
+plot(threshold_step, m3_1_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "QDA model with all predictors except Alcohol_Ever")
+lines(threshold_step, m3_1_false_negative, col = "blue")
+lines(threshold_step, m3_1_total_error, col = "black")
+legend("topright", legend = c("false positive", "false negative", "total error"), col = c("red", "blue", "black"), lty = c(1,1,1))
+```
+
+```{r}
+absolute_difference <- abs(m3_1_false_positive - m3_1_false_negative)
+optimal_index <- which.min(absolute_difference)
+optimal_threshold <- threshold_step[optimal_index]
+optimal_threshold
+m3_1_total_error[optimal_index]
+```
+
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m3_2_false_positive <- c()
+m3_2_false_negative <- c()
+m3_2_total_error <- c()
+m3_2_posterior_0 <- predict(m3_2, data_test)$posterior[,1]
+m3_2_posterior_1 <- predict(m3_2, data_test)$posterior[,2]
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m3_2_posterior_1[j]/(m3_2_posterior_1[j] + m3_2_posterior_0[j])
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m3_2_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m3_2_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m3_2_total_error_i <- (result_table[2,1] + result_table[1,2])/nrow(data_test)
+  m3_2_false_positive[i] <- m3_2_false_positive_i
+  m3_2_false_negative[i] <- m3_2_false_negative_i
+  m3_2_total_error[i] <- m3_2_total_error_i
+}
+
+plot(threshold_step, m3_2_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "QDA with predictors selected by logistic regression with lasso")
+lines(threshold_step, m3_2_false_negative, col = "blue")
+lines(threshold_step, m3_2_total_error, col = "black")
+legend("topright", legend = c("false positive", "false negative", "total error"), col = c("red", "blue", "black"), lty = c(1,1,1))
+```
+
+```{r}
+absolute_difference <- abs(m3_2_false_positive - m3_2_false_negative)
+optimal_index <- which.min(absolute_difference)
+optimal_threshold <- threshold_step[optimal_index]
+optimal_threshold
+m3_2_total_error[optimal_index]
+```
+
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m3_3_false_positive <- c()
+m3_3_false_negative <- c()
+m3_3_total_error <- c()
+m3_3_posterior_0 <- predict(m3_3, data_test)$posterior[,1]
+m3_3_posterior_1 <- predict(m3_3, data_test)$posterior[,2]
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m3_3_posterior_1[j]/(m3_3_posterior_1[j] + m3_3_posterior_0[j])
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m3_3_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m3_3_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m3_3_total_error_i <- (result_table[2,1] + result_table[1,2])/nrow(data_test)
+  m3_3_false_positive[i] <- m3_3_false_positive_i
+  m3_3_false_negative[i] <- m3_3_false_negative_i
+  m3_3_total_error[i] <- m3_3_total_error_i
+}
+
+plot(threshold_step, m3_3_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "QDA with predictors selected by random forest (top 10 predictors)")
+lines(threshold_step, m3_3_false_negative, col = "blue")
+lines(threshold_step, m3_3_total_error, col = "black")
+legend("topright", legend = c("false positive", "false negative", "total error"), col = c("red", "blue", "black"), lty = c(1,1,1))
+```
+
+```{r}
+absolute_difference <- abs(m3_3_false_positive - m3_3_false_negative)
+optimal_index <- which.min(absolute_difference)
+optimal_threshold <- threshold_step[optimal_index]
+optimal_threshold
+m3_3_total_error[optimal_index]
+```

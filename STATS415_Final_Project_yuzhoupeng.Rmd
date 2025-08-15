@@ -1,0 +1,772 @@
+---
+title: "STATS415 Final Project"
+author: "Sienna Mao Yuzhou Peng"
+date: "2024-04-09"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r, include=FALSE}
+library(ggplot2)
+library(tidyverse)
+library(gridExtra)
+library(statmod)
+library(xtable)
+library(MASS)
+library(ROCR)
+library(GGally)
+library(caret)
+library(randomForest)
+library(glmnet)
+```
+
+```{r}
+data <- read.csv("C:\\Users\\Penguin\\Desktop\\STATS415_project_data.csv")
+```
+
+## Abstract
+
+## Section 1: Introduction
+
+To what extent can we predict an individual’s depression using the variables available in the National Health and Nutrition Examination Survey dataset?
+
+Which factors significantly contribute to the classification of individuals as either depressed or not depressed?
+
+## Section 2: Data
+
+```{r}
+dim(data)
+sum(is.na(data))
+```
+
+303 rows, 14 columns, no missing values
+
+```{r}
+table(data$depressed) %>%
+  knitr::kable()
+```
+
+```{r, fig.asp = 0.3, fig.cap="depressed (1) or not depressed (0)"}
+ggplot(data, aes(x=depressed)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "Depressed", y = "Frequency") + theme_bw()
+```
+
+```{r, include=FALSE}
+names(data)
+```
+
+```{r, fig.asp = 0.5}
+p1 <- ggplot(data, aes(x=SEQN)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "SEQN", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p2 <- ggplot(data, aes(x=RIAGENDR)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "RIAGENDR", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p3 <- ggplot(data, aes(x=RIDAGEYR)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "RIDAGEYR", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p4 <- ggplot(data, aes(x=RIDRETH1)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "RIDRETH1", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p5 <- ggplot(data, aes(x=DMDBORN4)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "DMDBORN4", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p6 <- ggplot(data, aes(x=DMDEDUC2)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "DMDEDUC2", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p7 <- ggplot(data, aes(x=DMDMARTZ)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "DMDMARTZ", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p8 <- ggplot(data, aes(x=INDFMPIR)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "INDFMPIR", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p9 <- ggplot(data, aes(x=BMXBMI)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "BMXBMI", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p10 <- ggplot(data, aes(x=INDFMMPC)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "INDFMMPC", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p11 <- ggplot(data, aes(x=ALQ111)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "ALQ111", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p12 <- ggplot(data, aes(x=ALQ121)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "ALQ121", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p13 <- ggplot(data, aes(x=ALQ151)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "ALQ151", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p14 <- ggplot(data, aes(x=BPQ020)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "BPQ020", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p15 <- ggplot(data, aes(x=BPQ080)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "BPQ080", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p16 <- ggplot(data, aes(x=DBQ700)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "DBQ700", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p17 <- ggplot(data, aes(x=DBQ197)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "DBQ197", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p18 <- ggplot(data, aes(x=DBD895)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "DBD895", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p19 <- ggplot(data, aes(x=DBD905)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "DBD905", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p20 <- ggplot(data, aes(x=DBD910)) + geom_histogram(fill='lightblue', col = 'black', bins = 20) + labs(x = "DBD910", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p21 <- ggplot(data, aes(x=SMQ020)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "SMQ020", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p22 <- ggplot(data, aes(x=DIQ010)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "DIQ010", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p23 <- ggplot(data, aes(x=MCQ010)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "MCQ010", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p24 <- ggplot(data, aes(x=MCQ053)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "MCQ053", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+p25 <- ggplot(data, aes(x=MCQ092)) + geom_bar(fill='lightblue', col = 'black') + labs(x = "MCQ092", y = "Frequency") + theme_bw() +
+  theme(axis.text.x = element_text(size = 4), axis.text.y = element_text(size = 4)) +
+  theme(axis.title.x = element_text(size = 5), axis.title.y = element_text(size = 5))
+grid.arrange(p1, p2, p3, p4, p5,
+             p6, p7, p8, p9, p10,
+             p11, p12, p13, p14, p15,
+             p16, p17, p18, p19, p20,
+             p21, p22, p23, p24, p25,
+             ncol=5)
+```
+
+```{r}
+table(data$ALQ111) %>%
+  knitr::kable()
+```
+
+decide not using ALQ111 as out predictors
+
+outliers in DBD905 and DBD910, need further analysis
+
+```{r, message=FALSE, fig.asp = 0.6}
+data$depressed <- as.factor(data$depressed)
+df <- subset(data, select = c("depressed", "RIDAGEYR", "INDFMPIR", "BMXBMI", "DBD895", "DBD905", "DBD910"))
+df %>% ggpairs(aes(fill = depressed)) + theme_bw() +
+  theme(axis.text.x = element_text(size = 2.4), 
+        axis.text.y = element_text(size = 6))
+```
+
+also outliers for DBD905 and DBD910.
+
+```{r}
+data$RIAGENDR <- as.factor(data$RIAGENDR)
+data$RIDRETH1 <- as.factor(data$RIDRETH1)
+data$DMDBORN4 <- as.factor(data$DMDBORN4)
+data$DMDEDUC2 <- as.factor(data$DMDEDUC2)
+data$DMDMARTZ <- as.factor(data$DMDMARTZ)
+data$INDFMMPC <- as.factor(data$INDFMMPC)
+data$ALQ121 <- as.factor(data$ALQ121)
+data$ALQ151 <- as.factor(data$ALQ151)
+data$BPQ020 <- as.factor(data$BPQ020)
+data$BPQ080 <- as.factor(data$BPQ080)
+data$DBQ700 <- as.factor(data$DBQ700)
+data$DBQ197 <- as.factor(data$DBQ197)
+data$SMQ020 <- as.factor(data$SMQ020)
+data$DIQ010 <- as.factor(data$DIQ010)
+data$MCQ010 <- as.factor(data$MCQ010)
+data$MCQ053 <- as.factor(data$MCQ053)
+data$MCQ092 <- as.factor(data$MCQ092)
+```
+
+```{r, fig.asp = 0.2}
+par(mar = c(2, 14, 1, 14))
+par(cex.lab = 0.4, cex.main = 0.4)
+mosaicplot(data$depressed ~ data$RIAGENDR, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "RIAGENDR", main = NULL)
+mosaicplot(data$depressed ~ data$RIDRETH1, col = c("lemonchiffon", "moccasin", "lightblue", "thistle", "mistyrose"), ylab = "Drepressed", xlab = "RIDRETH1", main = NULL)
+mosaicplot(data$depressed ~ data$DMDBORN4, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "DMDBORN4", main = NULL)
+mosaicplot(data$depressed ~ data$DMDEDUC2, col = c("lemonchiffon", "moccasin", "lightblue", "thistle", "mistyrose"), ylab = "Drepressed", xlab = "DMDEDUC2", main = NULL)
+mosaicplot(data$depressed ~ data$DMDMARTZ, col = c("lemonchiffon", "moccasin", "lightblue"), ylab = "Drepressed", xlab = "DMDMARTZ", main = NULL)
+mosaicplot(data$depressed ~ data$INDFMMPC, col = c("lemonchiffon", "moccasin", "lightblue"), ylab = "Drepressed", xlab = "INDFMMPC", main = NULL)
+mosaicplot(data$depressed ~ data$ALQ121, col = c("lemonchiffon", "moccasin", "lightblue", "thistle", "mistyrose"), ylab = "Drepressed", xlab = "ALQ121", main = NULL)
+mosaicplot(data$depressed ~ data$ALQ151, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "ALQ151", main = NULL)
+mosaicplot(data$depressed ~ data$BPQ020, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "BPQ020", main = NULL)
+mosaicplot(data$depressed ~ data$BPQ080, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "BPQ080", main = NULL)
+mosaicplot(data$depressed ~ data$DBQ700, col = c("lemonchiffon", "moccasin", "lightblue", "thistle", "mistyrose"), ylab = "Drepressed", xlab = "DBQ700", main = NULL)
+mosaicplot(data$depressed ~ data$DBQ197, col = c("lemonchiffon", "moccasin", "lightblue", "thistle"), ylab = "Drepressed", xlab = "DBQ197", main = NULL)
+mosaicplot(data$depressed ~ data$SMQ020, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "SMQ020", main = NULL)
+mosaicplot(data$depressed ~ data$DIQ010, col = c("lemonchiffon", "moccasin", "lightblue"), ylab = "Drepressed", xlab = "DIQ010", main = NULL)
+mosaicplot(data$depressed ~ data$MCQ010, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "MCQ010", main = NULL)
+mosaicplot(data$depressed ~ data$MCQ053, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "MCQ053", main = NULL)
+mosaicplot(data$depressed ~ data$MCQ092, col = c("moccasin", "lightblue"), ylab = "Drepressed", xlab = "MCQ092", main = NULL)
+```
+
+might exclude RIDRETH1, ALQ121, and DBQ197, as they all have multiple categories but seems no relationship with "depressed"
+
+## Section 3: Methods
+
+## 3.1: Quadratic Discriminant Analysis (QDA)
+
+Quadratic Discriminant Analysis (QDA) is a statistical method used for classifying datasets with multiple classes. It is particularly useful when the assumption that the groups have equal covariance matrices (assumed by its counterpart, Linear Discriminant Analysis) does not hold. In QDA, we assume that each class \( g \) has its own covariance matrix \( \Sigma_g \). This allows for more flexibility in capturing the variability among classes, making it suitable for more complex datasets.
+
+The decision rule for QDA is derived by assuming that the conditional distribution of the predictor \( X \) given the class label \( G = k \) is normally distributed, i.e., \( X | G = k \sim N(\mu_k, \Sigma_k) \). The probability density function of \( X \) in class \( k \) is given by:
+
+\[
+f_k(x) = \frac{1}{(2\pi)^{p/2} |\Sigma_k|^{1/2}} \exp\left(-\frac{1}{2} (x - \mu_k)^\top \Sigma_k^{-1} (x - \mu_k)\right)
+\]
+
+where \( \mu_k \) and \( \Sigma_k \) are the mean and covariance matrix of the class \( k \), respectively, and \( p \) is the number of predictors.
+
+Given the prior probabilities \( \pi_k \) for the classes, the posterior probabilities can be calculated using Bayes' rule:
+
+\[
+\Pr(G = k | X = x) = \frac{\pi_k f_k(x)}{\sum_{l=1}^K \pi_l f_l(x)}
+\]
+
+The classification rule assigns a new observation \( x \) to the class for which the posterior probability is maximized.
+
+QDA is implemented in R using the `qda` function from the `{MASS}` package. This method requires specifying a formula and a dataset, and it can be enhanced by cross-validation to avoid overfitting.
+
+Logistic Regression is a statistical method for modeling the probability of a binary outcome. It is widely used in various fields for binary classification tasks. The core idea is to model the log-odds of the probability of an event occurring as a linear combination of the predictor variables.
+
+In logistic regression, the probability that the outcome variable \( Y \) equals a particular value (commonly 1) is modeled as:
+
+\[
+\Pr(Y = 1 | X = x) = \frac{1}{1 + e^{-(\beta_0 + \beta_1 x_1 + \beta_2 x_2 + \ldots + \beta_p x_p)}}
+\]
+
+where \( X = (x_1, x_2, \ldots, x_p) \) represents the predictor variables, and \( \beta = (\beta_0, \beta_1, \ldots, \beta_p) \) are the parameters to be estimated.
+
+The logistic function, \( \sigma(z) = \frac{1}{1 + e^{-z}} \), maps any real-valued number into the (0, 1) interval, making it suitable for modeling probabilities. The coefficients \( \beta_i \) are estimated using maximum likelihood estimation (MLE), which involves finding the set of parameters that makes the observed outcomes most probable.
+
+The log-likelihood function for logistic regression, given \( n \) observations, is:
+
+\[
+\ell(\beta) = \sum_{i=1}^n \left[ y_i (\beta_0 + \beta_1 x_{i1} + \ldots + \beta_p x_{ip}) - \log(1 + e^{(\beta_0 + \beta_1 x_{i1} + \ldots + \beta_p x_{ip})}) \right]
+\]
+
+where \( y_i \) is the observed binary response for observation \( i \).
+
+For model evaluation, various metrics such as the Akaike Information Criterion (AIC), the area under the ROC curve (AUC), and the confusion matrix are commonly used to assess the fit and predictive performance.
+
+Logistic regression is implemented in R using the `glm` function with the family set to `binomial` to indicate binary logistic regression. This function allows for the inclusion of interaction terms and non-linear transformations of the predictors if needed.
+
+### 3.3: Random Forest
+
+Random Forest is an ensemble learning method used for both classification and regression tasks, which operates by constructing a multitude of decision trees at training time and outputting the class that is the mode of the classes (classification) or mean prediction (regression) of the individual trees. Random forests correct for decision trees' habit of overfitting to their training set.
+
+The fundamental concept involves the following steps:
+
+1. **Bootstrap Aggregating (Bagging):** For each tree in the forest, a bootstrap sample (a random sample with replacement) of the data is selected to train the tree. This provides different subsets of data for each tree, ensuring that the trees grow differently.
+  
+2. **Random Subspace Method:** At each split in the learning process, a random subset of the features is selected to determine the best split. This increases the diversity among the trees and contributes to the robustness of the model.
+
+The prediction of the Random Forest for an input \( x \) can be defined as the average of all the predictions from the \( K \) trees:
+
+\[
+\hat{Y} = \frac{1}{K} \sum_{k=1}^K T_k(x)
+\]
+
+where \( T_k(x) \) is the prediction from the \( k \)-th tree.
+
+Random forests use two primary measures to determine the quality of a split:
+
+- **Gini Impurity:** Used for classification, it measures how often a randomly chosen element from the set would be incorrectly labeled if it was randomly labeled according to the distribution of labels in the subset.
+  
+- **Mean Squared Error:** Used for regression, it measures the average of the squares of the errors—that is, the average squared difference between the observed actual outcomes and the outcomes predicted by the model.
+
+Feature importance in a Random Forest is often assessed by looking at how much each feature decreases the weighted impurity in a tree. In R, the `randomForest` function from the `randomForest` package can be used to train these models. The function provides several parameters to control the size of the forest, the number of features selected at each split, and the minimum size of terminal nodes.
+
+References:
+- Breiman, L. (2001). Random forests. Machine learning, 45(1), 5-32.
+- Liaw, A., & Wiener, M. (2002). Classification and regression by randomForest. R News.
+- Hosmer, D. W., Lemeshow, S., & Sturdivant, R. X. (2013). Applied Logistic Regression. John Wiley & Sons.
+- Kleinbaum, D. G., & Klein, M. (2010). Logistic Regression: A Self-Learning Text. Springer Science & Business Media.
+- James, G., Witten, D., Hastie, T., & Tibshirani, R. (2013). An Introduction to Statistical Learning. Springer.
+- Myles, A. J., Feudale, R. N., Liu, Y., Woody, N. A., & Brown, S. D. (2004). An introduction to decision tree modeling. Journal of Chemometrics.
+  
+
+## Section 4: Modeling & Inference
+
+```{r}
+X <- model.matrix(depressed ~ ., data)[, -1]
+y <- as.numeric(data$depressed)
+
+model_lasso <- glmnet(X, y, alpha = 1, lambda = 1)
+
+```
+
+
+### 4.1: Logistic Regression
+
+```{r, include=FALSE}
+names(data)
+```
+
+```{r}
+set.seed(100)
+num_folds <- 10
+folds <- createFolds(data$depressed, k = num_folds)
+
+for (i in 1:num_folds) {
+  train_indices <- unlist(folds[-i])
+  test_indices <- unlist(folds[i])
+  m1_1 <- glm(depressed ~ SEQN + RIAGENDR + RIDAGEYR + RIDRETH1 + DMDBORN4 + DMDEDUC2 + DMDMARTZ + INDFMPIR + BMXBMI + INDFMMPC + ALQ121 + ALQ151 + BPQ020 + BPQ080 + DBQ700 + DBQ197 + DBD895 + DBD905 + DBD910 + SMQ020 + DIQ010 + MCQ010 + MCQ053 + MCQ092, 
+               family = binomial, 
+               data = data[train_indices, ])
+}
+
+summary_stats <- summary(m1_1)
+coefficients <- coef(summary_stats)
+p_values <- coefficients[, "Pr(>|z|)"]
+significant_variables <- names(p_values[p_values < 0.05])
+print(significant_variables)
+```
+
+exclude predictors with p-value > 0.05
+
+```{r}
+set.seed(100)
+num_folds <- 10
+folds <- createFolds(data$depressed, k = num_folds)
+
+for (i in 1:num_folds) {
+  train_indices <- unlist(folds[-i])
+  test_indices <- unlist(folds[i])
+  m1_2 <- glm(depressed ~ RIAGENDR + RIDAGEYR + DMDBORN4 + DMDMARTZ + INDFMPIR + ALQ151 + BPQ020 + (DBQ700 == "4") + (DBQ700 == "5") + DBD910 + SMQ020 + (DIQ010 == "2") + MCQ010 + MCQ053,
+               family = binomial, 
+               data = data[train_indices, ])
+}
+
+summary_stats <- summary(m1_2)
+coefficients <- coef(summary_stats)
+p_values <- coefficients[, "Pr(>|z|)"]
+significant_variables <- names(p_values[p_values < 0.05])
+print(significant_variables)
+```
+
+```{r}
+set.seed(100)
+num_folds <- 10
+errors <- rep(NA, nrow(data))
+folds <- createFolds(data$depressed, k = num_folds)
+levels_depressed <- levels(factor(data$depressed))
+conf_matrix <- matrix(0, nrow = length(levels_depressed), ncol = length(levels_depressed), dimnames = list(levels_depressed, levels_depressed))
+all_predictions <- NULL
+all_labels <- NULL
+
+for (i in 1:num_folds) {
+  train_indices <- unlist(folds[-i])
+  test_indices <- unlist(folds[i])
+  m1_3 <- glm(depressed ~ RIAGENDR + RIDAGEYR + (DMDMARTZ == "2") + INDFMPIR + ALQ151 + BPQ020 + (DBQ700 == "4") + (DBQ700 == "5") + DBD910 + SMQ020 +  + (DIQ010 == "2") + MCQ010,
+               family = binomial, 
+               data = data[train_indices, ])
+
+  pred <- predict(m1_3, newdata = data[test_indices, ], type = "response")
+  pred_classes <- ifelse(pred > 0.5, 1, 0)
+  errors[test_indices] <- as.numeric(pred_classes != data$depressed[test_indices])
+  conf_matrix <- conf_matrix + table(Prediction = factor(pred_classes, levels = levels_depressed), Truth = factor(data$depressed[test_indices], levels = levels_depressed))
+  all_predictions <- c(all_predictions, pred)
+  all_labels <- c(all_labels, data$depressed[test_indices])
+}
+
+summary(m1_3)
+```
+
+```{r}
+cv_error <- mean(errors)
+cv_error
+```
+
+```{r}
+conf_matrix
+```
+
+```{r}
+(5434+23)/(5434+513+15+23)
+23/(23+513)
+5434/(5434+513)
+23/(23+15)
+2*(0.04291045*0.6052632)/(0.04291045+0.6052632)
+```
+
+accuracy = 0.9117794
+
+sensitivity = 0.04291045
+
+specificity = 0.913738
+
+positive predictive value = 0.6052632
+
+F1 score = 0.08013938
+
+ROC-AUC curve
+
+```{r}
+pred <- prediction(all_predictions, all_labels)
+perf <- performance(pred, "tpr", "fpr")
+auc <- performance(pred, "auc")@y.values[[1]]
+auc
+```
+
+```{r, fig.asp = 0.5}
+data.frame(fpr = perf@x.values[[1]],
+           tpr = perf@y.values[[1]]) %>%
+ggplot(aes(x = fpr, y = tpr)) +
+geom_line(lwd = 1.5) +
+geom_abline(slope = 1, intercept = 0, lty = 2,
+            lwd = 1.5) +
+  labs(x = "False positive rate (1 - Specificity)",
+       y = "True positive rate (Sensitivity)") +
+  theme_classic()
+```
+
+accuracy is high and AUC value looks good, but sensitivity is way too low
+
+might try lasso
+
+### 4.2: Random Forest
+
+#### 4.2.1 train and test set construction
+```{r}
+set.seed(100)
+N <- nrow(data)
+train_prop <- 0.7
+train_idx <- sample(seq(N), size = round(N * train_prop))
+test_idx <- seq(N)[-train_idx]
+data_train <- data[train_idx,]
+data_test <- data[test_idx,]
+```
+
+#### 4.2.2 Cross validation and tuning
+```{r}
+mtry_values <- c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+errors <- numeric(length(mtry_values))
+
+for (i in seq_along(mtry_values)) {
+  rf_model <- randomForest(depressed ~ SEQN + RIAGENDR + RIDAGEYR + RIDRETH1 + DMDBORN4 + DMDEDUC2 + DMDMARTZ + INDFMPIR + BMXBMI + INDFMMPC + ALQ121 + ALQ151 + BPQ020 + BPQ080 + DBQ700 + DBQ197 + DBD895 + DBD905 + DBD910 + SMQ020 + DIQ010 + MCQ010 + MCQ053 + MCQ092,
+                           data = data_train,
+                           mtry = mtry_values[i],
+                          ntree = 1000)
+  rf_train_pred <- predict(rf_model, data_test)
+  errors[i] <- mean(rf_train_pred != data_test$depressed)
+}
+```
+
+```{r}
+plot(mtry_values, errors, type = "l", xlab = "Mtry values", ylab = "Test Error",
+     main = "Plot of test errors v.s. mtry values")
+```
+
+To minimize computational expense, we select the smallest `mtry` value that yields optimal test  
+errors which is 1 in particular.  
+```{r}
+best_mtry_index <- which.min(errors)
+best_mtry <- mtry_values[best_mtry_index]
+
+best_mtry
+```
+
+
+```{r}
+
+
+best_mtry_index <- which.min(errors)
+best_mtry <- mtry_values[best_mtry_index]
+
+
+m2_1 <- randomForest(depressed ~ SEQN + RIAGENDR + RIDAGEYR + RIDRETH1 + DMDBORN4 + DMDEDUC2 + DMDMARTZ + INDFMPIR + BMXBMI + INDFMMPC + ALQ121 + ALQ151 + BPQ020 + BPQ080 + DBQ700 + DBQ197 + DBD895 + DBD905 + DBD910 + SMQ020 + DIQ010 + MCQ010 + MCQ053 + MCQ092,
+                         data = data_train,
+                         mtry = 1,
+                         ntree = 1000
+                         )
+
+plot(m2_1)
+
+varImpPlot(m2_1, main = "Importance plot of random forest")
+
+rf_train_pred <- predict(m2_1, data_train)
+rf_train_error <- mean(rf_train_pred != data_train$depressed)
+cat("Random Forest Training Error:", rf_train_error, "\n")
+
+rf_test_pred <- predict(m2_1, data_test)
+rf_test_error <- mean(rf_test_pred != data_test$depressed)
+cat("Random Forest Test Error:", rf_test_error, "\n")
+```
+
+```{r}
+test_result_table <- table(predicted = rf_test_pred, actual = data_test$depressed)
+test_result_table
+
+
+rf_false_negative <- test_result_table[1,2]/sum(test_result_table[,2])
+rf_false_negative # False nagative error is 100%
+```
+
+### 4.3: Quodratic Discriminant Analysis
+
+
+
+#### QDA model with all predictors except ALQ111
+
+```{r}
+m3_1 <- qda(depressed ~ SEQN + RIAGENDR + RIDAGEYR + RIDRETH1 + DMDBORN4 + DMDEDUC2 + DMDMARTZ + INDFMPIR + BMXBMI + INDFMMPC + ALQ121 + ALQ151 + BPQ020 + BPQ080 + DBQ700 + DBQ197 + DBD895 + DBD905 + DBD910 + SMQ020 + DIQ010 + MCQ010 + MCQ053 + MCQ092, data = data_train)
+m3_1
+```
+
+mis-classification error
+
+```{r}
+# Train error
+m3_1_pred_train <- predict(m3_1, data_train)$class
+m3_1_train_error <- mean(m3_1_pred_train != data_train$depressed)
+m3_1_train_error
+
+# Test error
+m3_1_pred_test <- predict(m3_1, data_test)$class
+m3_1_test_error <- mean(m3_1_pred_test != data_test$depressed)
+m3_1_test_error
+
+```
+
+#### QDA with predictors selected by logistic regression
+
+```{r}
+m3_2 <- qda(depressed ~ RIAGENDR + RIDAGEYR + (DMDMARTZ == "2") + INDFMPIR + ALQ151 + BPQ020 + (DBQ700 == "4") + (DBQ700 == "5") + DBD910 + SMQ020 +  + (DIQ010 == "2") + MCQ010, data = data_train)
+m3_2
+```
+
+```{r}
+# Train error
+m3_2_pred_train <- predict(m3_2, data_train)$class
+m3_2_train_error <- mean(m3_2_pred_train != data_train$depressed)
+m3_2_train_error
+
+# Test error
+m3_2_pred_test <- predict(m3_2, data_test)$class
+m3_2_test_error <- mean(m3_2_pred_test != data_test$depressed)
+m3_2_test_error
+```
+
+#### QDA with predictors selected by random forest (top 5 predictors)
+
+```{r}
+m3_3 <- qda(depressed ~ INDFMPIR + SEQN + BMXBMI + ALQ121 + RIDAGEYR, data = data_train)
+m3_3
+```
+
+```{r}
+# Train error
+m3_3_pred_train <- predict(m3_3, data_train)$class
+m3_3_train_error <- mean(m3_3_pred_train != data_train$depressed)
+m3_3_train_error
+
+# Test error
+m3_3_pred_test <- predict(m3_3, data_test)$class
+m3_3_test_error <- mean(m3_3_pred_test != data_test$depressed)
+m3_3_test_error
+```
+
+10-fold cv
+
+All predictors without `ALQ111`
+```{r}
+set.seed(100)
+
+train_control <- trainControl(method = "cv", 
+                              number = 10)
+
+qda_cv_model_1 <- train(depressed ~ SEQN + RIAGENDR + RIDAGEYR + RIDRETH1 + DMDBORN4 + DMDEDUC2 + DMDMARTZ + INDFMPIR + BMXBMI + INDFMMPC + ALQ121 + ALQ151 + BPQ020 + BPQ080 + DBQ700 + DBQ197 + DBD895 + DBD905 + DBD910 + SMQ020 + DIQ010 + MCQ010 + MCQ053 + MCQ092, data = data, 
+               trControl = train_control, 
+               method = "qda")
+
+print(qda_cv_model_1)
+```
+Predictors selected by logistic regression
+```{r}
+set.seed(100)
+
+
+qda_cv_model_2 <- train(depressed ~ RIAGENDR + RIDAGEYR + (DMDMARTZ == "2") + INDFMPIR + ALQ151 + BPQ020 + (DBQ700 == "4") + (DBQ700 == "5") + DBD910 + SMQ020 +  + (DIQ010 == "2") + MCQ010, data = data, 
+               trControl = train_control, 
+               method = "qda")
+
+print(qda_cv_model_2)
+```
+
+```{r}
+set.seed(100)
+
+
+qda_cv_model_3 <- train(depressed ~ INDFMPIR + SEQN + BMXBMI + ALQ121 + RIDAGEYR, data = data, 
+               trControl = train_control, 
+               method = "qda")
+
+print(qda_cv_model_3)
+```
+
+```{r}
+#Table for the first model (24 predictors)
+table(predicted = m3_1_pred_test, actual = data_test$depressed)
+#Table for the second model (predictors selected by logistic regression)
+table(predicted = m3_2_pred_test, actual = data_test$depressed)
+#Table for the third model (5 most relavant predictors from random forest)
+table(predicted = m3_3_pred_test, actual = data_test$depressed)
+```
+Study of false positive and false negative rate
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m3_3_false_positive <- c()
+m3_3_false_negative <- c()
+m3_3_posterior_0 <- predict(m3_3, data_test)$posterior[,1]
+m3_3_posterior_1 <- predict(m3_3, data_test)$posterior[,2]
+m3_3_total_error <- c()
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m3_3_posterior_1[j]/(m3_3_posterior_1[j] + m3_3_posterior_0[j])
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m3_3_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m3_3_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m3_3_total_error_i <- (result_table[2,1] + result_table[1,2])/nrow(data_test)
+  m3_3_false_positive[i] <- m3_3_false_positive_i
+  m3_3_false_negative[i] <- m3_3_false_negative_i
+  m3_3_total_error[i] <- m3_3_total_error_i
+}
+
+
+```
+
+```{r}
+plot(threshold_step, m3_3_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "Model selected by first 5 important variables from random forest")
+lines(threshold_step, m3_3_false_negative, col = "blue")
+lines(threshold_step, m3_3_total_error, col = "black")
+legend("topright", legend = c("false positive", "false negative", "total error"), col = c("red", "blue", "black"), lty = c(1,1,1))
+
+m3_3_false_positive - m3_3_false_negative  # 14
+
+threshold_step[14]
+
+m3_3_false_positive[14]
+```
+
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m3_1_false_positive <- c()
+m3_1_false_negative <- c()
+m3_1_posterior_0 <- predict(m3_1, data_test)$posterior[,1]
+m3_1_posterior_1 <- predict(m3_1, data_test)$posterior[,2]
+m3_1_total_error <- c()
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m3_1_posterior_1[j]/(m3_1_posterior_1[j] + m3_1_posterior_0[j])
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m3_1_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m3_1_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m3_1_total_error_i <- (result_table[2,1] + result_table[1,2])/nrow(data_test)
+  m3_1_false_positive[i] <- m3_1_false_positive_i
+  m3_1_false_negative[i] <- m3_1_false_negative_i
+  m3_1_total_error[i] <- m3_1_total_error_i
+}
+```
+
+```{r}
+plot(threshold_step, m3_1_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "Model using 24 variables")
+lines(threshold_step, m3_1_false_negative, col = "blue")
+lines(threshold_step, m3_1_total_error, col = "black")
+legend("topright", legend = c("false positive", "false negative", "total error"), col = c("red", "blue", "black"), lty = c(1,1,1))
+
+m3_1_false_positive - m3_1_false_negative  # 4
+
+threshold_step[4]
+
+m3_1_false_positive[4]
+```
+
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m3_2_false_positive <- c()
+m3_2_false_negative <- c()
+m3_2_total_error <- c()
+m3_2_posterior_0 <- predict(m3_2, data_test)$posterior[,1]
+m3_2_posterior_1 <- predict(m3_2, data_test)$posterior[,2]
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m3_2_posterior_1[j]/(m3_2_posterior_1[j] + m3_2_posterior_0[j])
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m3_2_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m3_2_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m3_2_total_error_i <- (result_table[2,1] + result_table[1,2])/nrow(data_test)
+  m3_2_false_positive[i] <- m3_2_false_positive_i
+  m3_2_false_negative[i] <- m3_2_false_negative_i
+  m3_2_total_error[i] <- m3_2_total_error_i
+}
+
+```
+
+```{r}
+plot(threshold_step, m3_2_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "Model using significant variables in logistic regression")
+lines(threshold_step, m3_2_false_negative, col = "blue")
+lines(threshold_step, m3_2_total_error, col = "black")
+legend("topright", legend = c("false positive", "false negative", "total error"), col = c("red", "blue", "black"), lty = c(1,1,1))
+
+m3_2_false_positive - m3_2_false_negative  # 6
+
+threshold_step[6]
+
+m3_2_false_positive[6]
+```
+
+
+Logistic regression
+```{r}
+threshold_step <- seq(0, 1, by = 0.01)
+m1_3_false_positive <- c()
+m1_3_false_negative <- c()
+m1_3_posterior_1 <- predict(m1_3, data[-train_indices,], type = "response")
+
+for (i in 1:length(threshold_step)){
+  class_pred <- c()
+  for (j in 1:nrow(data_test)){
+    prob_depress <- m1_3_posterior_1[j]
+    class_pred_j <- ifelse(prob_depress >= threshold_step[i], 1, 0)
+    class_pred[j] <- class_pred_j
+    class_pred <- factor(class_pred, levels = c(0,1))
+  }
+  result_table <- table(predicted = class_pred, actual = data_test$depressed)
+  m1_3_false_positive_i <- result_table[2,1]/sum(result_table[,1])
+  m1_3_false_negative_i <- result_table[1,2]/sum(result_table[,2])
+  m1_3_false_positive[i] <- m1_3_false_positive_i
+  m1_3_false_negative[i] <- m1_3_false_negative_i
+}
+```
+
+```{r}
+plot(threshold_step, m1_3_false_positive, type = "l", ylab = "", xlab = "threshold", col = "red", main = "m1_3")
+lines(threshold_step, m1_3_false_negative, col = "blue")
+legend("topright", legend = c("false positive", "false negative"), col = c("red", "blue"), lty = c(1,1))
+```
+
+## Section 5: Conclusions & Discussions
+
+## Section 6: Contributions
