@@ -1,0 +1,625 @@
+---
+title: "Lab 6: LDA and QDA"
+author: "STATS 415 GSI team"
+date: "February 16th, 2024"
+output:
+  pdf_document:
+    toc: yes
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = "", prompt = TRUE)
+knitr::opts_chunk$set(out.width="65%", out.height="65%", fig.align="center") 
+```
+
+# Setting up
+
+## Data and necessary packages
+
+In this lab, we will use the `iris` dataset to illustrate LDA and QDA. Recall that `Species` is a three-level categorical variable. We will use it as the target of classification.
+
+We will also need the `MASS` package. If you do not yet have this package installed, you can do that now by typing the following in your Console and running it:
+```{r eval = F}
+install.packages('MASS')
+```
+
+Loading in packages:
+```{r prelims, results='hide', warning=FALSE, message=FALSE}
+library(tidyverse) #plotting
+library(MASS) #lda and qda
+data(iris)
+```
+
+## Splitting data into training and test sets
+
+We will split each class proportionately for training and testing (for reasons that will be explained shortly). We will take 70\% of the Setosa irises, 70\% of the Virginica irises, and 70\% of the Versicolor irises to be in the training set. (Stratified Sampling)
+
+```{r}
+set.seed(0) # for reproducibility
+table(iris$Species)
+iris_setosa = which(iris$Species == "setosa")
+iris_versi = which(iris$Species == "versicolor")
+iris_virg = which(iris$Species == "virginica")
+train_id = c(sample(iris_setosa, size = trunc(0.70 * length(iris_setosa))),
+             sample(iris_versi, size = trunc(0.70 * length(iris_versi))),
+             sample(iris_virg, size = trunc(0.70 * length(iris_virg))))
+iris_train = iris[train_id, ]
+iris_test = iris[-train_id, ]
+```
+
+We can check if the classes have been split proportionally.
+
+```{r}
+table(iris_train$Species)
+table(iris_test$Species)
+```
+
+# Data Visualization
+
+Let's explore the training data graphically to examine the relationship between `Species` and the other variables. Remember that our target is `Species`. This is a categorical variable, so we will use different colors or symbols to distinguish them in the plots.
+
+## Scatter Plots
+```{r, fig.height=8, fig.width=8}
+pairs(iris_train[1:4], 
+      col=c("blue", "green","red")[iris_train$Species], 
+      pch=c(1,2,3)[iris_train$Species])
+par(xpd=TRUE)
+legend(0.34, 0.71, as.vector(unique(iris_train$Species)), 
+       col=c("blue", "green", "red"), pch=1:3, cex = 0.5)
+```
+
+
+- `par(xpd=TRUE)` is just a graphical option that allows us to easily place the legend on this pairs scatterplot. Try commenting it out and running this chunk. You'll notice that the legend fails to appear. 
+- Positioning the legend can be a little tricky. Fiddle with the first two arguments to place it in a good spot.
+
+## Side-by-side Boxplots
+```{r, fig.height=8, fig.width=8}
+par(mfrow=c(2,2))
+plot(iris_train$Species,iris_train$Sepal.Length, main = "Sepal.Length vs Species", 
+     ylab = "Sepal.Length")
+plot(iris_train$Species,iris_train$Sepal.Width, main = "Sepal.Width vs Species",
+     ylab = "Sepal.Width")
+plot(iris_train$Species,iris_train$Petal.Length, main = "Petal.Length vs Species", 
+     ylab = "Petal.Length")
+plot(iris_train$Species,iris_train$Petal.Width, main = "Petal.Width vs Species", 
+     ylab = "Petal.Width")
+```
+
+
+**Exercise 1**: Which of features seem most likely to be useful in predicting **Species**?
+
+**Solution**: Petal length and width (least overlap between the box and whisker plots).
+
+# Generative Models
+In this lab, we continue our discussion of classification methods. We will implement new methods, LDA and QDA. Both LDA and QDA are examples of _generative methods_.
+
+Generative methods model the joint probability, $p(x, y)$, often by assuming some distribution for the conditional distribution of $X$ given $Y$, which we denote $f(x \mid y)$. Bayes theorem is then applied to classify according to $p(y \mid x)$. (Remember that $y$ is the class label and $x$ is a vector of measurements on the predictor variables.) Of course, the probabilities $p(y \mid x)$ so we will seek to estimate it.
+
+$$
+p_k(x) = P(Y = k \mid X = x) = \frac{\pi_k \cdot f_k(x)}{\sum_{g = 1}^{G} \pi_g \cdot f_g(x)}
+$$
+
+We call $p_k(x)$ the **posterior** probability, which we will estimate then use to create classifications. The $\pi_g$ are called the **prior** probabilities for each possible class $g$. That is, $\pi_g = P(Y = g)$, unconditioned on $X$. The $f_g(x)$ are called the **likelihoods**, which are indexed by $g$ to denote that they are conditional on the classes. The denominator is often referred to as a **normalizing constant**.
+
+Classifications are made to the class with the highest estimated posterior probability, which is equivalent to the class with the largest
+
+$$
+\hat{p}_k(x)\propto\hat{\pi}_k \cdot \hat{f}_k({\mathbf x}).
+$$
+
+The estimate $\hat{\pi}_k$ is generally taken to be sample proportion for class $k$ in the training data (for $k \in \{1, \ldots, G\}$). The estimation of $\hat{f}_k({\mathbf x})$ involves the estimation of some parameters (more on this later).
+
+# Linear Discriminant Analysis
+
+LDA assumes that the predictors are multivariate normal conditioned on the classes.
+
+$$
+X \mid Y = k \sim N(\mu_k, \Sigma)
+$$
+
+$$
+f_k({\mathbf x}) = \frac{1}{(2\pi)^{p/2}|\Sigma|^{1/2}}\exp\left[-\frac{1}{2}(\mathbf x - \mu_k)^{\prime}\Sigma^{-1}(\mathbf x - \mu_k)\right]
+$$
+Here, we use $k$ to denotes the class. Notice that $\Sigma$ does **not** depend on $k$, that is, we are assuming the same $\Sigma$ for each class. We then use information from all the classes to estimate $\Sigma$.
+
+**Exercise 2**: LDA is a parametric classifier. What are the parameters we need to estimate when we learn an LDA classifier?
+
+**Solution**: $\pi_k, \mu_k, \Sigma$.
+
+To fit an LDA model, we use the `lda()` function from the `MASS` package.
+
+```{r}
+library(MASS)                                  # loads the MASS package
+iris_lda = lda(Species ~ ., data = iris_train) # trains LDA model using iris_train
+iris_lda                                       # look at the LDA model
+```
+
+**Exercise 3**: Where are the estimated $\hat{\pi}_k$ and $\hat{\mu}_k$ for each class?
+
+**Solution**: 
+$$\hat\pi_1 = \hat\pi_2 = \hat\pi_3 = 1/3$$
+\begin{align*}
+\mu_1 &= (4.937143, 3.434286,     1.460000,   0.2314286) \\
+\mu_2 &= (5.968571,    2.740000,    4.260000,   1.2971429) \\
+\mu_3 &= (6.542857,    2.962857,     5.485714,   2.0514286) 
+\end{align*}
+
+The `predict()` function operates in a new way when called on an `lda` object. By default, it returns an entire list. Within that list `class` stores the class predictions and `posterior` contains the estimated posterior probability for each class. If we want to extract the predictions or posterior probability estimates, we can do that with the `$` notation.
+
+```{r}
+names(predict(iris_lda, iris_train))
+head(predict(iris_lda, iris_train)$class, n = 9)
+head(predict(iris_lda, iris_train)$posterior, n = 9)
+```
+
+## Training and test error
+
+We just fit an LDA model (`iris_lda`). Now let's make predictions (for both the training and test observations):
+
+```{r}
+iris_lda_train_pred = predict(iris_lda, iris_train)$class
+iris_lda_test_pred = predict(iris_lda, iris_test)$class
+```
+
+To calculate training and test error, do
+```{r}
+train_err = mean(iris_lda_train_pred != iris_train$Species)
+test_err = mean(iris_lda_test_pred != iris_test$Species)
+train_err
+test_err
+```
+
+- Recall that `!=` means "not equal to". In the code `iris_lda_train_pred != iris_train$Species` we are testing whether our predictions match the true classes, in our training data.
+
+Another way to look at classification error is to create a confusion matrix (see last lab):
+
+```{r}
+table(predicted = iris_lda_test_pred, actual = iris_test$Species)
+```
+
+**Exercise 4**:How many points were misclassified?
+
+**Solution**: 2.
+
+## Visualize results
+
+Now let's visualize our results, to get a better sense of what's happening.
+
+```{r}
+plot(iris_test$Sepal.Length,iris_test$Petal.Length, 
+     col = c("blue", "green","red")[iris_test$Species],
+     xlab = "Sepal.Length", ylab = "Petal.Length",
+     main = "True class vs Predicted class by LDA"
+     )
+points(iris_test$Sepal.Length,iris_test$Petal.Length, 
+     pch = c(2,3,5)[iris_lda_test_pred])
+
+legend("bottomright", c("true_setosa","true_versicolor","true_virginica",
+                    "pred_setosa","pred_versicolor","pred_virginica"), 
+       col=c("blue", "green", "red", "black", "black", "black"),
+       pch=c(1,1,1,2,3,5))
+```
+
+Can you locate the misclassified points in this visualization?
+
+
+## Pre-specified Priors
+
+Instead of learning (estimating) the proportion of the three species from the data, we could instead specify them ourselves. Here we choose a nonuniform distributions over the possible species.
+
+```{r}
+iris_lda2 = lda(Species ~ ., data = iris_train, prior = c(4, 1, 1) / 6)
+iris_lda2
+```
+
+```{r}
+iris_lda_train_pred2 = predict(iris_lda2, iris_train)$class
+iris_lda_test_pred2 = predict(iris_lda2, iris_test)$class
+```
+
+Here's the training error, test error, and confusion matrix that we get when we train LDA with our new prior.
+
+```{r}
+train_err = mean(iris_lda_train_pred2 != iris_train$Species)
+test_err = mean(iris_lda_test_pred2 != iris_test$Species)
+table(predicted = iris_lda_test_pred2, actual = iris_test$Species)
+```
+
+This actually gives the same test accuracy and confusion matrix.
+
+# Quadratic Discriminant Analysis
+
+QDA also assumes that the predictors are multivariate normal conditioned on the classes.
+
+$$
+X \mid Y = k \sim N(\mu_k, \Sigma_k)
+$$
+
+$$
+f_k({\mathbf x}) = \frac{1}{(2\pi)^{p/2}|\Sigma_k|^{1/2}}\exp\left[-\frac{1}{2}(\mathbf x - \mu_k)^{\prime}\Sigma_{k}^{-1}(\mathbf x - \mu_k)\right]
+$$
+
+Notice that now $\Sigma_k$ **does** depend on $k$, that is, we are allowing a different $\Sigma_k$ for each class. We only use information from class $k$ to estimate $\Sigma_k$. 
+
+**Exercise:** QDA is also a parametric classifier. What are the parameters we need to estimate when we learn a QDA classifier?
+
+
+Like `lda()`, the `qda()` function is found in the `MASS` package.
+```{r}
+iris_qda = qda(Species ~ ., data = iris_train)
+iris_qda
+```
+
+Here the output is similar to LDA, again giving the estimated $\hat{\pi}_k$ and $\hat{\mu}_k$ for each class. 
+
+The `predict()` function operates the same as the `predict()` function for LDA.
+```{r}
+iris_qda_train_pred = predict(iris_qda, iris_train)$class
+iris_qda_test_pred = predict(iris_qda, iris_test)$class
+```
+
+Here's the training error, test error, and confusion matrix:
+
+```{r}
+train_err = mean(iris_qda_train_pred != iris_train$Species)
+test_err = mean(iris_qda_test_pred != iris_test$Species)
+table(predicted = iris_qda_test_pred, actual = iris_test$Species)
+```
+
+QDA has the same test error as LDA for this problem.
+
+## Visualize results
+
+```{r}
+# plot sepal length vs petal length, color by species
+plot(iris_test$Sepal.Length,iris_test$Petal.Length, 
+     col = c("blue", "green","red")[iris_test$Species],
+     xlab = "Sepal.Length", ylab = "Petal.Length",
+     main = "True class vs Predicted class by QDA"
+     )
+# add  se
+points(iris_test$Sepal.Length,iris_test$Petal.Length, 
+     pch = c(2,3,5)[iris_qda_test_pred])
+
+legend("bottomright", c("true_setosa","true_versicolor","true_virginica",
+                    "pred_setosa","pred_versicolor","pred_virginica"), 
+       col=c("blue", "green", "red", "black", "black", "black"),
+       pch=c(1,1,1,2,3,5))
+```
+
+```{r, include=FALSE}
+classifiers = c("LDA", "LDA, Nonuniform Prior", "QDA")
+
+train_err = c(
+  mean(iris_lda_train_pred != iris_train$Species),
+  mean(iris_lda_train_pred2 != iris_train$Species),
+  mean(iris_qda_train_pred != iris_train$Species)
+)
+
+test_err = c(
+  mean(iris_lda_test_pred != iris_test$Species),
+  mean(iris_lda_test_pred2 != iris_test$Species),
+  mean(iris_qda_test_pred != iris_test$Species)
+)
+
+results = data.frame(
+  classifiers,
+  train_err,
+  test_err
+)
+
+colnames(results) = c("Method", "Train Error", "Test Error")
+```
+
+The table below summarizes the results from the three classifiers we have tried.
+
+```{r, echo=FALSE}
+knitr::kable(results)
+```
+
+
+# Visualizing the classification boundary
+
+Every classifier defines a classification boundary. For two classes, this means that if a point lies on one side of the boundary, it gets classified as being in one class, if it lies on the other side, it gets classified as being in the other class. When there are multiple classes, the classification boundary divides the feature space into regions such that all the points lying in particular region are predicted by the classifier to be in the same class.
+
+These classification boundaries are not always easy to visualize, but fortunately, it's not so bad with LDA and QDA. Because we have four features, the feature space is 4-dimensional. We can't visualize the classification boundary in that space, but we can "reduce the dimensions" of the data and visualize it in a 2-dimensional space.
+
+For now, we will take our two dimensional space to be the one defined by the two predictor variables, `Sepal.Length` and `Sepal.Width`. You can also _project_ the data onto some "good" two dimensional space (i.e. those defined by the first two "LDA directions"), but let's just keep things simple for now.
+
+```{r}
+x <- iris[1:150, c("Sepal.Length", "Sepal.Width", "Species")]
+```
+
+```{r}
+# code from: http://michael.hahsler.net/SMU/EMIS7332/R/viz_classifier.html#k-nearest-neighbors-classifier
+
+decisionplot <- function(model, data, class = NULL, predict_type = "class",
+  resolution = 100, showgrid = TRUE, ...) {
+
+  if(!is.null(class)) cl <- data[,class] else cl <- 1
+  data <- data[,1:2]
+  k <- length(unique(cl))
+
+  plot(data, col = as.integer(cl)+1L, pch = as.integer(cl)+1L, ...)
+
+  # make grid
+  r <- sapply(data, range, na.rm = TRUE)
+  xs <- seq(r[1,1], r[2,1], length.out = resolution)
+  ys <- seq(r[1,2], r[2,2], length.out = resolution)
+  g <- cbind(rep(xs, each=resolution), rep(ys, time = resolution))
+  colnames(g) <- colnames(r)
+  g <- as.data.frame(g)
+
+  ### guess how to get class labels from predict
+  ### (unfortunately not very consistent between models)
+  p <- predict(model, g, type = predict_type)
+  if(is.list(p)) p <- p$class
+  p <- as.factor(p)
+
+  if(showgrid) points(g, col = as.integer(p)+1L, pch = ".")
+
+  z <- matrix(as.integer(p), nrow = resolution, byrow = TRUE)
+  contour(xs, ys, z, add = TRUE, drawlabels = FALSE,
+    lwd = 2, levels = (1:(k-1))+.5)
+
+  invisible(z)
+}
+```
+
+Here's the classification boundary for LDA:
+
+```{r}
+model <- lda(Species ~ ., data=x)
+decisionplot(model, x, class = "Species", main = "LDA")
+```
+
+And here's the classifcation boundary for QDA:
+
+```{r}
+model <- qda(Species ~ ., data=x)
+decisionplot(model, x, class = "Species", main = "QDA")
+```
+
+Note that linear discriminant analysis defines a linear boundary, while quadratic discriminant analysis defines a quadratic boundary.
+
+
+# Cross-validation
+
+In statistics, we use samples to learn about populations.
+In many cases, we assume that our data represent a simple random sample from the population of interest and,
+consequently, our conclusions should generalize to the intended population (provided we have sufficient statistical precision).
+In fact, classical hypothesis testing and confidence intervals require us to consider the **sampling distribution** of our estimates;
+i.e., what *would* happen if we drew many repeated samples and replicated our analysis.
+
+This lab discusses two methods---**cross-validation** and **the bootstrap**---that play off of this idea in a clever and related way.
+Given a single data set, they both draw subsamples from the data (sometimes called **resampling**), refitting the model each time.
+
+We will see that these methods have slightly different (though related) purposes.
+The primary purpose of cross-validation is to **estimate model performance** on unseen data (e.g., the `population MSE').
+
+We've already seen some examples of cross-validation throughout the course.
+The following exercise motivates why it's so important.
+
+**Exercise 1:** Suppose you're a data scientist at an eCommerce company (e.g., Amazon).
+Up until now, your company has relied on hard-coded rules to populate search results.
+Recently, however, you've been developing a machine learning model to more accurately predict what customers are searching for.
+You're preparing to give a presentation to the company's executive team about your work and whether/how it should be incorporated into the product.
+What are the risks of evaluating your model's performance based solely on training data?
+
+Cross-validation attempts to estimate how well a model will perform on a new sample of data from the same population.
+In some situations, you could gather new data and measure how well your model performs.
+That's usually not possible or practical, however, so we almost always validate model performance using subsamples of the original data set.
+
+## The validation set approach
+
+The simplest approach to cross-validation is to divide your data into a training data set and a validation/test data set.
+This is the approach that we've used previously in labs.
+
+
+```{r load_auto}
+library(ISLR2)
+N <- nrow(Auto)
+train_prop <- 0.5
+set.seed(4)
+train_idx <- sample(seq(N), size=round(N * train_prop))
+test_idx <- seq(N)[-train_idx]
+```
+
+We can create separate data sets for modeling.
+
+```{r separate_data}
+Auto_train <- Auto[train_idx,]
+Auto_test <- Auto[test_idx,]
+```
+
+Or we can take advantage of the `subset' argument in many predictive models and work with the original data frame.
+
+```{r subset_arg}
+lm(mpg ~ horsepower, data=Auto, subset=train_idx)
+```
+
+It's also common to separate data into *three* parts: training data, testing data, and **validation data**.
+It might sound like overkill, but there are some situations where it makes a lot of sense.
+Here's an example.
+
+Let's say you want to estimate the fuel efficiency (in MPG: miles per gallon) of a car based on its engine power (in HP: horsepower).
+A quick glance at the data tells us the relationship is almost certainly nonlinear.
+
+```{r hp_mpg_plot}
+plot(
+  Auto$horsepower,
+  Auto$mpg,
+  xlab="Engine Power (HP)",
+  ylab="Fuel Efficiency (MPG)",
+  main="Engine Power is Negatively Correlated with Efficiency"
+)
+```
+
+So we might want to approximate the relationship using polynomial regression.
+The question becomes: How many polynomial terms should we include?
+One common method is to use cross-validation to optimize error on the validation set and save the test set for the final model evaluation.
+
+```{r poly_test}
+test_idx2 <- sample(test_idx, size=round(length(test_idx)/2))
+validation_idx <- as.integer(setdiff(test_idx, test_idx2))
+
+max_poly_terms <- 12
+test_p_degrees <- function(p, test_data) {
+  mod <- lm(mpg ~ poly(horsepower, p), data=Auto_train)
+  preds <- predict(mod, newdata=test_data)
+  mse <- mean((test_data$mpg - preds)^2)
+  sqrt(mse)
+}
+validation_errors <- sapply(
+  seq(max_poly_terms),
+  FUN=function(p) test_p_degrees(p, Auto[validation_idx,])
+)
+test_errors <- sapply(
+  seq(max_poly_terms),
+  FUN=function(p) test_p_degrees(p, Auto[test_idx2,])
+)
+all_errors <- c(validation_errors, test_errors)
+
+plot(
+  seq(max_poly_terms),
+  validation_errors,
+  type="l",
+  xlab="Degree of Polynomial",
+  ylab="rMSE",
+  main="Polynomial Degree vs. Test rMSE",
+  ylim=c(min(all_errors), max(all_errors))
+)
+
+lines(
+  seq(max_poly_terms),
+  test_errors,
+  col=2
+)
+
+abline(v=3, lty=3)
+
+legend("topright", legend=c("Validation", "Test"), col=1:2, lty=1)
+```
+
+Based on our validation-set error, we're going to select a cubic polynomial.
+However, when we report our model's estimated error, it might not be fair to report the validation-set error.
+Why? Again, it comes down to overfitting.
+We tried many different models and selected the one with the lowest error;
+on average, that process will produce underestimates of the population error.
+It would be more accurate to report the test-set error for the cubic polynomial: `r round(validation_errors[3], 2)` MPG.
+
+The validation-set approach to cross-validation certainly has its place.
+It provides a reasonable estimate of the population error/accuracy and it's very easy to implement.
+However, it suffers from at least two shortcomings:
+
+1. Its estimates are quite variable; different random seeds can produce surprisingly different results
+2. The estimates are often a bit conservative because the tested model omits a large portion of the training data.
+
+We will see that other approaches to cross-validation attempt to address these issues.
+
+**Exercise 2:** Try changing the random seed above and re-run the above code chunks.
+With your new random seed, would you still select the cubic model?
+
+## Leave-one-out cross-validation (LOO-CV)
+
+The algorithm for LOO-CV is quite simple:
+
+1. Select one observation from your data set
+2. Fit the model on every data point except the omitted one
+3. Calculate the prediction error on the omitted data point
+4. Repeat 1-3 until you have calculated a prediction error for every data point
+5. Combine the observation-level prediction errors to generate an estimate of MSE, bias, variance, or other aggregated measures of model error
+
+Since the process does not require any randomization, LOO-CV estimates are deterministic (addressing the first issue we pointed out in the last section).
+Also, since each prediction is generated using N-1 data points, the bias is negligible (addressing the second).
+
+In R, we can automatically compute LOO-CV for any generalized linear model using the ```cv.glm()``` function from the `boot` package (you might need to install this with ```install.packages()```).
+Previously, we used the ```glm()``` function to perform logistic regression by passing in the ```family="binomial"``` argument.
+If we use ```glm()``` without the `family = ...` argument, it performs linear regression, just like the ```lm()``` function.
+
+```{r glm_lm_comparison}
+glm.fit=glm(mpg~horsepower,data=Auto)
+coef(glm.fit)
+lm.fit=lm(mpg~horsepower,data=Auto)
+coef(lm.fit)
+```
+
+As we can see, they yield identical estimated models.
+For now, we'll use the ```glm()``` function because we can use it in tandem with ```cv.glm()``` to automatically perform LOO-CV.
+To do so, we first fit the model on the entire data set.
+Then we call `cv.glm(data, model)`, passing in the dataframe and model object.
+
+```{r cv_glm}
+library(boot) ## The package for cv.glm
+glm.fit <- glm(mpg ~ horsepower, data=Auto)
+cv.err <- cv.glm(Auto, glm.fit) ## LOO-CV
+system.time({glm(mpg ~ horsepower, data=Auto)})
+system.time({cv.glm(Auto, glm.fit)})
+cv.err$delta
+```
+
+- As we can see, LOO-CV takes considerably more time, even for a relatively simple model
+- The LOO-CV estimate of the __test__ MSE can be accessed by executing `cv.err$delta[1]`, which is the __first__ number above `r cv.err$delta[1]`.
+- Second number estimates the MSE if our model included all observations in our data set; in the case of LOO-CV, these numbers are nearly identical, especially with large data sets
+
+We can repeat this procedure for increasingly complex polynomial fits.
+We iteratively fit polynomial regressions of order $p = 1$ to $p = 12$, compute the associated cross-validation error, and store it in the $p$-th element of the vector ```cv.error```.
+
+```{r cv_glm_loop}
+cv.error <- numeric(max_poly_terms)
+for (p in seq(max_poly_terms)) {
+  glm.fit <- glm(mpg ~ poly(horsepower, p), data=Auto)
+  cv.error[p] <- sqrt(cv.glm(Auto,glm.fit)$delta[1])
+}
+cv.error
+```
+
+```{r loocv_plot}
+plot(
+  seq(max_poly_terms),
+  test_errors,
+  type="l",
+  xlab="Degree of Polynomial",
+  ylab="Test rMSE",
+  main="Polynomial Degree vs. Test rMSE",
+  ylim=c(min(all_errors), max(all_errors))
+)
+
+lines(
+  seq(max_poly_terms),
+  validation_errors,
+  col=2
+)
+
+abline(v=3, lty=3)
+
+lines(
+  seq(max_poly_terms),
+  cv.error,
+  col=3
+)
+
+legend("topright", legend=c("Test", "Validation", "LOO-CV"), col=1:3, lty=1)
+```
+
+Then we can compare the cross-validated test MSE among different models. We see a sharp drop in the estimated test MSE between the linear and quadratic fits, but then no clear improvement from using higher-order polynomials.
+We also get a stable estimate for test MSE.
+
+LOO-CV seems pretty great;
+it solved the two primary issues with the validation set approach.
+So why don't we always use LOO-CV?
+It's time consuming....
+
+**Exercise 3:** Calculate how many models `cv.glm` fit in order to produce the above plot.
+
+**Solution:** We tried out 12 different model forms (polynomial of degree 1 up to 12).
+For each of these forms, we had to fit the model N=196 times.
+So, in total, `cv.glm()` had to fit the model 12*196 = 2,352 times!
+In general, LOO-CV won't scale well to large data sets.
+
+**Fun fact:** In the case of linear regression, there are actually simple formulas to update the model estimates if you add or delete an observation, so we could make the above code much more efficient.
+That's a fairly unique feature of linear regression, however.
+In general, LOO-CV is much more time consuming.
+
+Even if you can perform LOO-CV in a computationally feasible way, it's not necessarily the best thing you could do.
+As mentioned in class, the model estimates are highly correlated when you perform LOO-CV, which leads to high variance in our estimates of model performance.

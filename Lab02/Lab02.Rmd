@@ -1,0 +1,1260 @@
+---
+title: "**Lab 2: Exploratory data analysis**"
+author: "**STATS 415 GSI team**"
+date: "**January 19th, 2024**"
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = "", prompt = TRUE)
+knitr::opts_chunk$set(out.width="65%", out.height="65%", fig.align="center") 
+```
+
+\newpage
+
+# Announcements
+
+* HW1 will be posted on Canvas today (Jan 19th) and due next Friday (Jan 26th) at 11:59pm.
+* Format of HW submission:
+  1. PDF rendered from R Markdown file (all code visible with `echo=TRUE`).
+  2. .Rmd file with all of your code.
+* Enroll in Gradescope — this is where HWs will be graded.
+* Other reminders:
+	* We will check Piazza on Wednesday evening and Thursday evening.
+	* No late homework; any requests for an exception should be directed to Prof. Panigrahi.
+* GSI office hours will resume in person (G219 Angell Hall) next week.
+
+
+
+# Introduction to R operations
+
+The content in this section is from last week's lab. We'll review a few things and then cover the material we didn't get to last time. We'll focus in particular on matrix calculations.
+
+
+
+## Basics
+
+### Variable assignment
+
+To assign a value to a variable you can use either `=` or `<-`:
+```{r assign}
+x = 1
+y <- 2
+x;y
+```
+
+
+
+### Naming conventions
+
+Variable names are subject to the following rules:
+
+- Can use characters and numbers and some special characters (`_`, `.`);
+- Cannot start with a number or an underscore;
+- Names are case sensitive.
+
+There are no widely accepted naming conventions, but here are some examples you could use:
+
+- `period.separated`
+- `underscore_separated`
+- `lowerCamelCase`
+- `UpperCamelCase`
+
+
+
+## Variable types
+
+To get the type of a variable:
+```{r type}
+class(1)
+```
+
+
+
+### Simple types
+
+Integers are treated as floating point numbers:
+```{r num}
+class(1)
+class(-2.5)
+```
+
+You can force `R` to store integers as integers using `L` (there is not much use to it, however):
+```{r int}
+class(1L)
+```
+
+There are also Boolean variables:
+```{r bool}
+class(TRUE); class(F)
+```
+
+Characters are strings:
+```{r string}
+class("c"); class("my string")
+```
+
+
+
+### Structured types
+
+#### Vectors
+
+Vectors are 1-dimensional arrays where each element can be of any simple type; they are constructed using the `c(.)` syntax; the class of a vector will be the common type of each element.
+
+Elements may be accessed by their position (in `R`, array indexing starts at 1):
+```{r vector_access}
+x = c(1, 2, 3)
+x[2]
+```
+
+Vectors can also be sliced/indexed by a vector of positions or by a truth vector:
+```{r vector_slice}
+x[c(1, 3)]
+x[c(T, F, T)]
+x[x > 1]
+```
+
+Some functions also allows you to initialize specific vectors:
+```{r vector_init}
+1:5
+seq(from=4, to=7, by=2)
+rep(1, times=5)
+```
+
+You can also name the entries:
+```{r vector_named}
+c(a=1, b=2, c=3)
+names(x) = c("A", "B", "C")
+x
+```
+
+
+
+#### Matrices
+
+Matrices are similar to vectors except that they have dimensions and slicing can be done row-/column-wise:
+```{r matrix}
+M = matrix(data=1:12, nrow=3, ncol=4, byrow=T)
+M
+dim(M)
+M[11] # vector indexing is column-wise
+M[2, 4] # element selection
+M[3, ] # row selection
+M[, 2] # column selection
+M[, 2:3] # column slicing
+M[1:2, 3:4] # double slicing
+M[M > 6] # boolean selection returns a vector
+```
+
+You can also name rows and columns:
+```{r matrix_names}
+colnames(M) = c("A", "B", "C", "D")
+rownames(M) = c("a", "b", "c")
+M
+M[3, 3]
+M[1:2, 3:4]
+```
+
+You can initialize specific matrices as follows:
+```{r matrix_init}
+# Zero matrix
+matrix(0, nrow=2, ncol=3)
+
+# Identity matrix
+diag(4)
+```
+
+
+
+#### Lists
+
+List can contain any number of element, each of which can by of any type---even structured types such as arrays and other lists. By default, the list keys are integer starting from 1, but names can be used. When named are used, elements can be accessed by position `my_list[[integer]]` or by name with `my_list[["name"]]` or `my_list$name`.
+```{r list}
+default_list = list(1, c(3, 5), "a", list(1, "b"))
+default_list
+default_list[[3]]
+named_list = list(a=1, b=list(1, 2), c="a")
+named_list
+named_list[[2]]
+named_list[["c"]]
+named_list$c
+```
+
+
+
+#### Data frames
+
+A data frame is a mix between a matrix and a list of vectors. It will behave sometimes as one or the other. A given column must be of a single type (list of vector behavior).
+```{r df}
+data = matrix(1:12, 3, 4)
+df = data.frame(data) # instantiation from matrix
+df
+df2 = data.frame(X=1:3, Y=3:5, Z=5:7) # instantiation by list of vectors
+df2
+dim(df) # matrix behavior
+length(df) # list behavior
+names(df) # list behavior
+colnames(df) # matrix behavior
+rownames(df) # matrix behavior
+df[, 1] # matrix behavior
+df[df$X3 > 7, ] # matrix behavior
+df[3] # array of vector, unintuitive behavior
+subset(df, X2 > 4) # subset rows by truth array
+df[order(df$X1, decreasing=T), ] # order by column "X1"
+```
+
+Adding columns can be done as adding an item to the list of vectors or by concatenating two data frames:
+```{r df_add_cols}
+df$X5 = 20:22
+df
+df2 = data.frame(X6=30:32)
+cbind(df, df2)
+```
+
+Adding rows can be done using `rbind()`:
+```{r df_add_rows}
+df1 = matrix(1:12, 3, 4)
+df2 = matrix(1:8, 2, 4)
+df1
+df2
+rbind(df1, df2)
+```
+
+
+
+## Mathematical operations
+
+### Element-wise operations and functions
+
+Inline mathematical operations act on scalars, vectors, matrices and arrays element-wise. Here are the various element-wise operations:
+
+| Operator | Description |
+| -------: | :---------- | 
+| `x + y`  | Addition    |
+| `x - y`  | Subtraction    |
+| `x * y`  | Multiplication    |
+| `x / y`  | Division    |
+| `x ^ y` or `x ** y`  | Exponentiation    |
+| `x %% y`  | Modulus    |
+| `x %/% y`  | Integer division    |
+
+Similarly, logical operators act element-wise:
+
+| Logical operator | Description |
+| -------: | :---------- | 
+| `x < y`  | Less than    |
+| `x <= y`  | Less than or equal    |
+| `x > y`  | Greater than    |
+| `x >= y`  | Greater than or equal    |
+| `x == y`  | Equal    |
+| `x != y`  | Not equal    |
+
+For `x` and `y` Boolean, we have:
+
+| Logical operator | Description |
+| -------: | :---------- | 
+| `!x`  | Negation    |
+| `x | y`  | Logical OR    |
+| `x & y`  | Logical AND    |
+
+Common mathematical functions are also available and act element-wise
+
+| Function | Description |
+| -------: | :---------- | 
+| `abs(x)`  | Absolute value    |
+| `log(x, base=y)`  | Logarithm    |
+| `exp(x)`  | Exponential    |
+| `sqrt(x)`  | Square root    |
+| `sin(x)`, `cos(x)`, ...  | Trigonometric functions    |
+
+It is important to mention that when `x` and `y` do not have the same dimension, `R` will still perform element-wise operations by repeating either `x` or `y` accordingly, but the behavior may not be what is expected sometimes, so keep an eye on the output!
+
+
+
+### Matrix operations
+
+You can transpose a matrix using `t()`:
+```{r transpose}
+M = matrix(1:6, 2, 3)
+M
+t(M)
+```
+
+You can extract the diagonal using `diag` (notice the overloading of `diag`):
+```{r diag}
+M = matrix(1:9, 3, 3)
+M
+diag(M)
+```
+
+We can compute inverse of a matrix, its eigen-decomposition, and its SVD:
+```{r inverse}
+M = matrix(c(2, 1, 1, 2), 2, 2)
+M
+solve(M)  # inverse
+eigen(M)  # eigen-decomposition
+svd(M)    # SVD
+```
+
+Matrix multiplication is done with `%*%`:
+```{r matmul}
+M = matrix(1:4, 2, 2)
+N = matrix(1:4 - 2, 2, 2)
+M; N
+M %*% N
+```
+
+Note that vectors are considered to be row or column vectors depending on the context:
+```{r vec}
+v = c(1, 2)
+M = matrix(1:4, 2, 2)
+v %*% M
+M %*% v
+```
+
+Common products:
+```{r inner}
+M = matrix(1:4, 2, 2)
+N = matrix(1:4 - 2, 2, 2)
+M; N
+crossprod(M, N) # equivalent to t(M) %*% N, inner product
+tcrossprod(M, N) # equivalent to M %*% t(N), outer product
+```
+
+
+
+## Statistical functions
+
+### Statistics
+
+| Function | Description |
+| -------: | :---------- | 
+| `mean(x)`  | Mean    |
+| `var(x)`  | Variance    |
+| `cov(X)`  | Covariance    |
+| `cor(X)`  | Correlation    |
+| `sd(x)`  | Standard deviation    |
+| `median(x)`  | Median    |
+| `quantile(x, q)`  | Quantiles    |
+| `range(x)`  | Range    |
+| `min(x)`  | Minimum    |
+| `max(x)`  | Maximum    |
+
+
+
+### Distributions
+
+For many common distributions, the `stats` package (loaded automatically) implements PDFs, CDFs, quantile functions, sampling. For a distribution `<dist>`:
+
+| Function | Description |
+| -------: | :---------- | 
+| `d<dist>(x)`  | Density at `x`   |
+| `p<dist>(q)`  | Distribution at `q`    |
+| `q<dist>(p)`  | Quantiles at probability `p`   |
+| `r<dist>(n)`  | IID sample of size `n`    |
+
+Available distributions (all parameters can be specified as arguments) include
+
+| Name | Distribution |
+| -------: | :---------- | 
+| `binom`  | Binomial |
+| `chisq`  | Chi-squared  |
+| `exp`  | Exponential  |
+| `f`  | F |
+| `norm`  | Normal |
+| `pois`  | Poisson |
+| `t`  | Student's t |
+| `unif`  | Uniform |
+
+Simply prepend `d`, `p`, `q` or `r` to those strings to get the corresponding functions.
+
+
+
+## Functions
+
+### Calling functions
+
+Calling functions in `R` follows the standard notation `function_name(arg1, arg2, ...)`. Some arguments may be required, others may be optional. For example,
+```
+dnorm(x, mean = 0, sd = 1, log = FALSE)
+```
+gives the density of a normal distribution at `x`, which is a required argument. If `mean` is not supplied, it is assumed to be `0`.
+
+
+
+### Writing functions
+
+Defining a function goes as follows:
+```
+foo = function(x, y, z=0, ...){
+  # do stuff using the arguments
+  return(something)
+}
+```
+Here, `x` and `y` are required arguments and `z` is optional. The `...` place-holder means that additional arguments may be passed.
+
+In `R` the global environment is accessible within functions so you can use variables defined outside your function (though this is not a good practice). Variable defined inside a function only exist in the scope of the function and are therefore not accessible from outside the function.
+
+
+
+### Lambda functions
+
+In some cases, it is not necessary to store the function (when it is used as an argument to another function, for example). The syntax is the same, i.e., `function(x){expr}`. Note that the curly braces are optional and can be omitted for simple expressions.
+```{r func}
+(function(x) x + 2)(3)
+```
+
+
+
+## Loops
+
+For loops:
+```{r for}
+for(i in seq(5)){
+  print(i)
+}
+```
+
+While loops:
+```{r while}
+i = 0
+while(i < 3){
+  i = i + 1
+  print(i)
+}
+```
+
+In place of a loop, we can often use functions applied to elements of a structured type (see also `apply`, `lapply`, `replicate`, `outer`, etc.):
+```{r apply}
+sapply(1:5, function(i) i ^ i)
+```
+
+This is particularly useful when applying some function to all columns of a data frame:
+```{r appldf}
+df = data.frame(X=1:5, Y=3:7, Z=5:9)
+df
+sapply(df, mean)
+```
+
+
+
+## Conditionals
+
+If/Else statements:
+
+```{r if}
+x = 4
+if(x > 5){
+  print("a")
+} else if (x == 4){
+  print("b")
+} else {
+  print("c")
+}
+ifelse(x > 5, "a", "b")
+```
+
+In the conditional statements, you can create complex conditions using logical AND (`&&`) or logical OR (`||`). Note that the element-wise equivalent (`&` or `|`) will also work if all conditions are scalar, but will raise an error otherwise. You can aggregate vectors of Boolean with `any()` or `all()` depending on the desired behavior.
+
+
+
+## Plotting
+
+[See this tutorial](https://intro2r.com/graphics-base-r.html) for a simple guide to building plots in base `R`.
+For very simple uses, this is usually all you need.
+However, you might need to make more complicated plots for your homework or project, and for that I recommend using `ggplot`.
+I'll give some examples of plotting in `ggplot` below using the famous `iris` dataset.
+
+```{r prelims, results='hide', warning=FALSE, message=FALSE}
+library(tidyverse)
+library(ggplot2)
+```
+
+```{r load_iris}
+data(iris)
+summary(iris)
+```
+
+
+
+### Scatterplot
+
+The simplest way to get a scatterplot is to use the `qplot` function, which is very similar to `plot` in base `R`
+```{r scatter}
+qplot(iris$Sepal.Length, iris$Sepal.Width)
+plot(iris$Sepal.Length, iris$Sepal.Width)
+```
+
+The "correct" (`ggplot`) way to get a scatterplot is as follows:
+```{r ggscatter}
+scattered = ggplot(data=iris)
+
+scattered + 
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width))
+```
+
+Note we can change the color of the point for all points, or based on another variable
+```{r ggscatter_color}
+scattered = ggplot(data=iris)
+
+scattered + 
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width, color=Species))
+
+scattered + 
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width, color=Petal.Length))
+
+scattered + # notice the position of color argument
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width), color="blue")
+```
+
+
+
+### Histogram
+
+We can also make histograms:
+```{r gghist}
+ggplot(data=iris) + 
+  geom_histogram(aes(x=Sepal.Length))
+```
+
+`ggplot` is very flexible:
+```{r ggtheme}
+ggplot(data=iris) + 
+  geom_histogram(aes(x=Sepal.Length, fill=Species)) + theme_classic()
+```
+
+
+
+### Box plot
+
+```{r box}
+ggplot(data=iris) + 
+  geom_boxplot(aes(Species, Sepal.Width))
+```
+
+
+
+### More plotting
+
+Check out [R for Data Science](https://r4ds.had.co.nz/) if you're interested in learning more about using `ggplot`.
+
+## Data manipulation
+
+`select` allows us to select specific columns from a data frame, and `head(x)` shows the first `x` entries of the table:
+```{r select}
+# notice how the pipe operator %>% can be used to chain operations
+iris %>% select(Sepal.Length, Sepal.Width) %>% head(3)
+```
+
+We can also filter the data (select rows):
+```{r filter}
+iris %>% filter(Species=="setosa") %>% head(3)
+```
+
+The `arrange` function is used to order data by the value of a column:
+```{r arrange}
+iris %>%  # it's a good idea to put each operation on its own line
+  filter(Species=="setosa") %>% 
+  arrange(Sepal.Length) %>% 
+  head()
+```
+
+We can group by variables and compute summary statistics:
+```{r groupby}
+iris %>% 
+  group_by(Species) %>%
+  summarise(avg_sl=mean(Sepal.Length), 
+            med_sw=median(Sepal.Width)) %>%
+  arrange(desc(med_sw)) # desc() to sort in descending order
+```
+
+There is much more to `dplyr` than I am showing here, and I encourage you to explore the R for Data Science book for more information if you're interested.
+
+
+
+## Packages
+
+Installing and loading:
+```{r packages}
+# install.packages("glmnet")
+library(glmnet)
+```
+
+
+
+## Miscellaneous
+
+String manipulation with `paste`:
+```{r paste}
+paste("X", 1:5, sep="_")
+```
+
+Setting the seed for reproducibility:
+```{r seed}
+set.seed(1)
+rnorm(1)
+
+set.seed(10)
+rnorm(1)
+
+set.seed(1)
+rnorm(1)
+```
+
+
+
+\newpage
+
+# Exercises from lab 1 (with solutions)
+
+## Question 1
+
+Generate 1000 samples from a Beta(3, 1) distribution. Compute the mean and variance of the samples. Then create a histogram of the samples.
+
+**SOLUTION:**
+
+```{r q1_soln}
+set.seed(415)
+
+# Draw 1000 observations from Beta(3, 1)
+sample <- rbeta(n = 1000, shape1 = 3, shape2 = 1)
+
+# Look at the first few
+head(sample)
+```
+
+```{r q1_soln continued}
+# Compute sample mean
+mean(sample)
+
+# Compute sample variance
+var(sample)
+```
+
+Note: [We know](https://en.wikipedia.org/wiki/Beta_distribution) that the mean and variance of a Beta($\alpha$, $\beta$) random variable are
+$$ \mu = \frac{\alpha}{\alpha + \beta} \qquad \qquad \sigma^2 = \frac{\alpha \beta}{(\alpha + \beta)^2 (\alpha + \beta + 1)} $$
+So the mean and variance of a Beta(3, 1) random variable are
+$$ \mu = \frac{3}{3 + 1} = \frac{3}{4} = 0.75 \qquad \qquad \sigma^2 = \frac{(3)(1)}{(3 + 1)^2 (3 + 1 + 1)} = \frac{3}{80} = 0.0375 $$
+Our sample estimates were very close to these theoretical values.
+
+```{r q1_soln histogram, out.width="50%"}
+# Histogram in base R
+# hist(sample)
+
+# Histogram in ggplot2
+tibble(x = sample) %>%
+  ggplot() +
+    geom_histogram(aes(x = x), bins = 20,
+                   fill = "lightgoldenrod3", col = "black") +
+    labs(x = "X_i ~ Beta(3, 1)", y = "Frequency") +
+    theme_classic()
+```
+
+
+
+\vspace{1cm}
+
+## Question 2
+
+Write a function that takes an integer $p$ as its argument and returns a symmetric $p \times p$ matrix whose entries are generated from a Normal(0, 1) distribution. Test your function with $p = 3$.
+
+*Hint:* To make the matrix symmetric, you may find the functions `upper.tri()` and `lower.tri()` useful, or you can use a for loop.
+```{r}
+
+```
+**SOLUTION:**
+
+There are multiple ways to do this one, but here's a method that utilizes `upper.tri()` and `lower.tri()`:
+```{r q2_soln}
+cr_sym_mat = function(p){
+  # Sample p*p observations from N(0,1)
+  samp = rnorm(p**2, 0, 1)
+  
+  # Store them in a p x p matrix
+  mat = matrix(samp, nrow=p, ncol=p)
+  mat_transpose = t(mat)
+  
+  # To make the matrix symmetric,
+  #   reset the lower triangular values so they match the upper triangular values
+  mat[lower.tri(mat)] = mat_transpose[lower.tri(mat_transpose)]
+  
+  # Return the symmetric p x p matrix
+  return(mat)
+}
+
+# Test the function with p = 3
+set.seed(415)
+cr_sym_mat(3)
+```
+
+Here's an alternative solution that uses for loops:
+```{r q2_soln alternative}
+cr_sym_mat = function(p){
+  # Sample p*p observations from N(0,1)
+  samp = rnorm(p**2, 0, 1)
+  
+  # Store them in a p x p matrix
+  mat = matrix(samp, nrow=p, ncol=p)
+  
+  # To make the matrix symmetric,
+  #   reset the lower triangular values so they match the upper triangular values
+  for (i in 1:p) {
+    for (j in 1:p) {
+      if (i < j) {
+        mat[i,j] = mat[j,i]
+      }
+    }
+  }
+  
+  # Return the symmetric p x p matrix
+  return(mat)
+}
+
+# Test the function with p = 3
+set.seed(415)
+cr_sym_mat(3)
+```
+
+
+
+\vspace{1cm}
+
+## Question 3
+
+Consider a random variable $X$ with probability density function
+$$ 
+f(x) = \frac{1}{4}x^3, \quad x \in [0, 2].
+$$
+Compute its expected value. 
+
+
+
+**SOLUTION:**
+$$
+\begin{aligned}
+\mathbb{E}[X] &= \int_0^2 x f(x) dx \\
+&= \int_0^2 \frac{1}{4}x^4 dx \\
+&= \frac{1}{20} x^5 \big|_0^2 \\
+&= \frac{8}{5}.
+\end{aligned}
+$$
+
+
+
+Challenge: how can we generate random samples of $X$?
+
+**SOLUTION:**
+
+Use [inverse transformation sampling](https://en.wikipedia.org/wiki/Inverse_transform_sampling):
+
+- Let $U$ be a Uniform(0,1) random variable.
+- Let $F$ be the cumulative distribution function (CDF) of $X$, and let $F^{-1}$ be the inverse CDF.
+- Then $F^{-1}(U)$ has the same distribution as $X$.
+
+We know that $f(x) = \frac{1}{4} x^3$ for $x \in [0, 2]$, so the CDF is
+$$ F(x) = \int_0^x \frac{1}{4} t^3 dt = \frac{1}{16} x^4 $$
+and the inverse cdf is
+$$ F^{-1}(u) = (16 u)^{1/4}. $$
+
+```{r challenge_soln}
+set.seed(415)
+
+# Sample a bunch of observations from Uniform(0,1)
+U = runif(100000, 0, 1)
+
+# Compute X = inverseCDF(U) for all observations
+X = (16*U)^0.25
+
+# Compute sample mean
+# (Our result is very close to 8/5 = 1.6, which is what we computed by hand above)
+mean(X)
+```
+
+
+
+\newpage
+
+# Exploratory data analysis with the `Boston` data set
+
+For the rest of this lab, we'll practice applying some of the `R` operations introduced above on a real data set. The data set we'll be working with is called `Boston`, and it's in the `ISLR2` package (the package for our textbook, An Introduction to Statistical Learning). We'll also need the `tidyverse` package, which contains a lot of helpful subpackages. So we'll need to install and load `ISLR2` and `tidyverse`:
+```{r install and load ISLR2, message=FALSE}
+# Install if necessary
+# install.packages("ISLR2")
+# install.packages("tidyverse")
+
+# Load
+library(ISLR2)
+library(tidyverse)
+```
+
+In a week or two, we'll have a lab on linear regression where we fit some regression models using this data set. Today, our goal is to learn about the `Boston` data through exploratory data analysis.
+
+Once the `ISLR2` package is loaded, the data frame is automatically stored in an object called `Boston`. We can access the data frame's documentation page with the following command:
+```{r boston documentation}
+?Boston
+# Equivalent: help(Boston)
+```
+
+The documentation page tells us that `Boston` records information about housing values in 506 Boston suburbs. It tells us that the data frame has 506 rows and 13 columns, and it provides a list of these 13 variables. Each row represents one suburb, and each column records information about that suburb.
+
+If we hadn't checked the documentation page, we could also access some of this information ourselves:
+```{r boston details 1}
+# Number of rows and columns
+nrow(Boston)
+ncol(Boston)
+```
+
+```{r boston details 2}
+# List of variables and their types
+# glimpse() is basically equivalent to str()
+glimpse(Boston)
+```
+
+We can also look at a few rows of the data frame and get a brief numerical summary of each variable:
+```{r Boston summary 1}
+# Print first 3 rows
+head(Boston, 3)
+```
+
+```{r Boston summary 2}
+# Numerical summaries of all variables
+summary(Boston)
+```
+
+In our upcoming lab on linear regression, we'll use `medv` (the median value of homes in thousands of dollars) as our response variable, and we'll use the other variables in the data set as predictors.
+
+Before we move on, we should formally introduce the pipe operator `%>%`, which you've probably seen scattered throughout the earlier parts of the lab. The pipe is very useful when you want to chain a bunch of `R` functions one after the other:
+```{r pipe 1}
+# This is equivalent to head(Boston, 3)
+Boston %>% head(3)
+```
+
+```{r pipe 2}
+# This is equivalent to nrow(head(Boston, 3))
+Boston %>% head(3) %>% nrow()
+```
+
+As you can imagine, these chains of functions can get really long when you're performing complicated tasks. We'll see some examples below.
+
+
+
+## Cleaning data with `dplyr`
+
+Data sets are usually messy, and you'll often want (or need) to clean them to make them more suitable for analysis. Some common data cleaning tasks include:
+
+- Dealing with missing values
+- Changing variable types
+- Removing unnecessary variables, transforming existing variables, or constructing new ones
+- Filtering or sorting rows
+- etc.
+
+The `dplyr` package, which is part of `tidyverse`, can be used for all of the above (and more). [Here](https://dplyr.tidyverse.org) is the `dplyr` documentation page, and you can also check out chapter 5 of [R for Data Science](https://r4ds.had.co.nz/).
+
+
+
+### `filter()`
+
+`Boston` actually doesn't have any missing values:
+```{r sum NAs}
+sum(is.na(Boston))
+```
+
+But if there were missing values, here's how you could remove them for certain combinations of variables:
+```{r drop NAs 1, eval=FALSE}
+# Remove all rows where crim is missing
+Boston %>%
+  filter(!is.na(crim))
+```
+
+```{r drop NAs 2, eval=FALSE}
+# Remove all rows where crim is missing or dis is missing
+# (equivalent to keeping all rows where crim is not missing and dis is not missing)
+Boston %>%
+  filter(!is.na(crim) & !is.na(dis))
+```
+
+```{r drop NAs 3, eval=FALSE}
+# Remove all rows where crim and dis are both missing
+Boston %>%
+  filter(! (is.na(crim) & is.na(dis)) )
+```
+
+```{r drop NAs 4, eval=FALSE}
+# Remove all rows containing any missing values
+Boston %>%
+  drop_na()
+```
+
+Instead of dropping missing values, you may want to impute them (e.g., by replacing missing values with the mean or median of the variable). We won't cover missing value imputation in this lab, but it can be done with a `tidyverse` function called `replace_na()`. You could also use the `mutate()` function, which we'll introduce below.
+
+The `filter()` function has lots of uses beyond dealing with NAs. For example, you might want to make a plot or compute some summary statistics for a certain subset of a data frame. For now, here are some arbitrary examples:
+```{r filter examples 1, eval=FALSE}
+# Filter to suburbs that border the Charles river
+Boston %>%
+  filter(chas == 1)
+```
+
+```{r filter examples 2, eval=FALSE}
+# Filter to suburbs that border the Charles river AND have a crime rate greater than 1
+Boston %>%
+  filter(chas == 1, crim > 1)
+```
+
+```{r filter examples 3, eval=FALSE}
+# Another way of doing the same thing
+Boston %>%
+  filter(chas == 1) %>%
+  filter(crim > 1)
+```
+
+```{r filter examples 4, eval=FALSE}
+# Filter to suburbs with a radial highway accessibility index of 1, 2, or 3
+# Note: There are other ways to do this one
+Boston %>%
+  filter(rad %in% c(1, 2, 3))
+```
+
+```{r filter examples 5, eval=FALSE}
+# Filter to suburbs with a radial highway accessibility index that's NOT 1, 2, or 3
+Boston %>%
+  filter(! (rad %in% c(1, 2, 3)) )
+```
+
+
+
+### `arrange()`
+
+The `arrange()` function allows you to sort the rows of the data frame by one or more columns. It's especially useful when the rows of your data frame have a natural order (e.g., the data were recorded chronologically by year/month/day/etc). The `Boston` data set doesn't really have a natural order, but we can still see how it works:
+```{r arrange examples 1, eval=FALSE}
+# Sort by crime rate (lowest to highest)
+Boston %>%
+  arrange(crim)
+```
+
+```{r arrange examples 2, eval=FALSE}
+# Sort by crime rate (highest to lowest)
+Boston %>%
+  arrange(desc(crim))
+```
+
+```{r arrange examples 3, eval=FALSE}
+# Sort by multiple variables
+# Note: The View() function allows us to look at the sorted data frame in a new tab
+Boston %>%
+  arrange(rad, desc(crim), indus) %>% View()
+```
+
+
+
+### `select()`
+
+The `select()` function allows us to select, remove, rename, and reorder the columns of a data frame:
+```{r select examples 1, eval=FALSE}
+# Select medv, rm, and lstat
+Boston %>%
+  select(medv, rm, lstat)
+```
+
+```{r select examples 2, eval=FALSE}
+# Select the same three variables, but in a different order
+Boston %>%
+  select(lstat, medv, rm)
+```
+
+```{r select examples 3, eval=FALSE}
+# Same thing, but rename medv
+Boston %>%
+  select(lstat, median_value = medv, rm)
+```
+
+```{r select examples 4, eval=FALSE}
+# Select all variables except ptratio
+Boston %>%
+  select(-ptratio)
+```
+
+```{r select examples 5, eval=FALSE}
+# Select all variables except ptratio and age
+Boston %>%
+  select(-c(ptratio, age))
+```
+
+```{r select examples 6, eval=FALSE}
+# Select medv and variables that start with the letter "r"
+Boston %>%
+  select(medv, starts_with("r"))
+```
+
+So far we've been exploring these functions without saving any of the changes we're making to the `Boston` data frame, but you'll often want to store your cleaned/modified data frame as a new object.
+
+For the rest of the lab, let's work with a subset of our original data frame. (This is just for the purposes of demonstration; in practice, you probably wouldn't want to discard a bunch of variables unless you had reason to.) Suppose we want to analyze the relationship between median home value and four covariates: crime rate, nitrogen oxide concentration, average number of rooms, and whether or not the suburb borders the Charles River.
+```{r save new data frame}
+# Select a few columns, rename them, and sort by median home value
+boston_subset <- Boston %>%
+                  select(value = medv,
+                         crime_rate = crim,
+                         nitrogen_oxide = nox,
+                         borders_river = chas,
+                         rooms = rm) %>%
+                  arrange(value)
+
+# Examine new data frame
+boston_subset %>% glimpse()
+```
+
+
+
+### `mutate()`
+
+Notice that all of the variables in `boston_subset` are interpreted as numeric by default. This is the correct interpretation for `value`, `crime_rate`, `nitrogen_oxide`, and `rooms`, but `borders_river` is a binary variable, so we should convert it to a factor (i.e., a categorical variable).
+
+We can use the `mutate()` function to do this. `mutate()` is a flexible function that can be used to transform existing variables or create new ones. Here's how it works:
+```{r mutate subset}
+# Convert borders_river to a binary variable and
+#   change nitrogen_oxide to parts per million (instead of parts per 10 million)
+boston_subset_clean <- boston_subset %>%
+                        mutate(borders_river = as.factor(borders_river)) %>%
+                        mutate(nitrogen_oxide = 10*nitrogen_oxide)
+```
+
+Note: Since we kept the same variable names (`borders_river` and `nitrogen_oxide`) inside of `mutate()`, the transformed versions of these variables replace the preexisting ones (i.e., no new columns are added to the data frame). If we had specified new variable names (e.g., `borders_river_new = as.factor(borders_river)`), a new column would be created for the transformed variable.
+
+Two helpful functions that can be used inside of `mutate()`: `if_else()` and `case_when()`. These functions make it easy to create new categorical variables. Here's an arbitrary example where we divide `crime_rate` into categories (first two, then four):
+```{r mutate if_else, eval=FALSE}
+# Split crime rate at its median to create binary variable
+boston_subset_clean %>%
+  mutate(crime_rate = ifelse(crime_rate >= median(crime_rate), "high", "low")) %>%
+  mutate(crime_rate = as.factor(crime_rate)) # %>% count(crime_rate)
+```
+
+```{r mutate case_when, eval=FALSE}
+# Split crime rate by its quartiles to create variable with four categories
+boston_subset_clean %>%
+  mutate(crime_rate = case_when(
+                        crime_rate < quantile(crime_rate, 0.25) ~ "very low",
+                        crime_rate < quantile(crime_rate, 0.5) ~ "low",
+                        crime_rate < quantile(crime_rate, 0.75) ~ "high",
+                        crime_rate >= quantile(crime_rate, 0.75) ~ "very high",
+  )) %>%
+  mutate(crime_rate = as.factor(crime_rate)) # %>% count(crime_rate)
+```
+
+
+
+### `summarize()`
+
+In lecture, you learned a few measures of center and spread that can be used to describe a random variable. The `summarize()` function provides an easy way to compute these for one or more variables in a data frame:
+```{r summarize example 1}
+# Compute quantiles of crime rate
+boston_subset_clean %>%
+  summarize(
+    min = min(crime_rate),
+    q1 = quantile(crime_rate, 0.25),
+    mean = mean(crime_rate),
+    median = median(crime_rate),
+    q3 = quantile(crime_rate, 0.75),
+    max = max(crime_rate)
+  )
+```
+
+```{r summarize example 2}
+# Compute measures of spread for crime rate
+boston_subset_clean %>%
+  summarize(
+    sd = sd(crime_rate),
+    var = var(crime_rate),
+    range = max(crime_rate) - min(crime_rate),
+    iqr = IQR(crime_rate),
+    mean_abs_dev = mean(abs(crime_rate - mean(crime_rate))),
+    median_abs_dev = median(abs(crime_rate - median(crime_rate)))
+  )
+```
+
+`dplyr` also includes a few useful functions that are based on `summarize()` — see [here](https://dplyr.tidyverse.org/reference/summarise_all.html). Here's an example:
+```{r summarize_if}
+# Compute median of all numeric variables
+boston_subset_clean %>%
+  summarize_if(is.numeric, median)
+```
+
+All of the above summaries are for our numeric variables, but you can also apply `summarize()` to categorical variables. If you just want a table though, you can use the `count()` function:
+```{r count}
+# Compute proportion of suburbs in each category
+boston_subset_clean %>%
+  count(borders_river) %>%
+  mutate(proportion = n/sum(n))
+```
+
+Finally, you can apply `summarize()` to multiple groups at the same time (e.g., suburbs that border the river vs. those that don't) by using the `group_by()` function beforehand:
+```{r group_by and summarize}
+# Compute quantiles of crime rate for river suburbs and non-river suburbs
+boston_subset_clean %>%
+  group_by(borders_river) %>%
+  summarize(
+    min = min(crime_rate),
+    q1 = quantile(crime_rate, 0.25),
+    mean = mean(crime_rate),
+    median = median(crime_rate),
+    q3 = quantile(crime_rate, 0.75),
+    max = max(crime_rate)
+  )
+
+# Group by river and compute mean of all other variables by group
+boston_subset_clean %>%
+  group_by(borders_river) %>%
+  summarize_all(mean)
+```
+
+
+
+### `cov()` and `cor()`
+
+In lecture, you also learned about two multivariate summary statistics: the covariance matrix and the correlation matrix. You can compute these matrices using the `cov()` and `cor()` functions:
+```{r cov and cor}
+# Covariance and correlation only make sense for numeric variables,
+#   so we need to drop borders_river
+boston_subset_clean_numeric <- boston_subset_clean %>% select(-borders_river)
+
+# Covariance matrix
+cov(boston_subset_clean_numeric)
+
+# Correlation matrix
+cor(boston_subset_clean_numeric)
+```
+
+What does the correlation matrix tell us about the directions and strengths of the relationships among these variables? Do these directions and strengths match our intuition? For example, which variables have a positive vs. negative correlation with `value`?
+
+
+
+## Visualizing data with `ggplot2`
+
+Insightful visualizations are crucial when you're working with a data set like `Boston` that has lots of variables. You're welcome to use either base `R` or `ggplot2` (or any other packages) to create visualizations in this course. In this section, we'll demonstrate a few of the most common types of plots that you can create with `ggplot2`.
+
+[Here](https://ggplot2.tidyverse.org) is the documentation page for `ggplot2`. You can also check out chapters 3 and 28 of [R for Data Science](https://r4ds.had.co.nz/).
+
+
+
+### Bar plots
+
+We can create a simple bar plot visualize the two groups of `borders_river`, the only categorical variable in our subset:
+```{r bar plot}
+# Simple bar plot without any labels/colors/theme
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river)) +
+    geom_bar()
+
+# Same bar plot but looks nicer
+# Try to identify what each line of code has added to the plot
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river)) +
+    geom_bar(fill = "gray90", col = "steelblue4", lwd = 2) +
+    labs(title = "Bar plot of Charles River indicator variable",
+         x = "Borders the Charles River", y = "Number of suburbs") +
+    lims(y = c(0, 500)) +
+    scale_x_discrete(labels = c("No", "Yes")) +
+    theme_bw() # + coord_flip() will switch from vertical bars to horizontal bars
+```
+
+
+
+### Histograms, box plots, and violin plots
+
+We can create a histogram to examine the sample distribution of any of the numeric variables in our subset. Here's a histogram of `nitrogen_oxide`:
+```{r histogram nitrogen oxide}
+# What's the shape of the histogram?
+boston_subset_clean %>%
+  ggplot(aes(x = nitrogen_oxide)) +
+    geom_histogram(bins = 10, fill = "olivedrab3", col = "black") +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    theme_classic()
+```
+
+
+
+Does nitrogen oxide concentration differ between suburbs that border the Charles River and those that don't? To create side-by-side histograms for these two groups, we can use the `facet_wrap()` function:
+```{r side-by-side histograms}
+# Odd syntax alert: facet_wrap requires a ~
+boston_subset_clean %>%
+  ggplot(aes(x = nitrogen_oxide)) +
+    geom_histogram(aes(fill = borders_river), bins = 10, col = "black") +
+    facet_wrap(~borders_river, labeller = label_both) +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    theme_classic() + theme(legend.position = "none")
+```
+
+We can also create a side-by-side box plot or a side-by-side violin plot. We don't need `facet_wrap()` for these:
+```{r other side-by-side plots}
+# Side-by-side box plot
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river, y = nitrogen_oxide)) +
+    geom_boxplot(aes(fill = borders_river), col = "black") +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    scale_x_discrete(labels = c("No", "Yes")) +
+    theme_classic() + theme(legend.position = "none")
+
+# Side by side violin plot
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river, y = nitrogen_oxide)) +
+    geom_violin(aes(fill = borders_river), col = "black") +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    scale_x_discrete(labels = c("No", "Yes")) +
+    theme_classic() + theme(legend.position = "none")
+```
+
+What can we say about the nitrogen oxide concentration in river suburbs vs non-river suburbs?
+
+
+
+### Scatterplots
+
+To visualize the relationship between two numeric variables, we can use the `geom_point()` function to create a scatterplot. Let's examine the relationship between average number of rooms and median value:
+```{r scatterplot}
+# pch controls the shape of the points
+# stroke controls the thickness of the point borders
+# fill is the interior color of the points, and col is the border color
+boston_subset_clean %>%
+  ggplot(aes(x = rooms, y = value)) +
+    geom_point(pch = 5, stroke = 1.5, fill = "gray90", col = "orchid4") +
+    labs(x = "Average number of rooms", y = "Median value") +
+    theme_minimal()
+```
+
+We find that suburbs with a higher average number of rooms tend to have a higher median home value. This makes sense.
+
+Does this relationship differ between suburbs that border the river and those that don't? We can color the points by `borders_river` to find out:
+```{r scatterplot with color}
+# Same thing but colored by river
+boston_subset_clean %>%
+  ggplot(aes(x = rooms, y = value)) +
+    geom_point(aes(col = borders_river),
+               pch = 5, stroke = 1.5, fill = "gray90") +
+    labs(x = "Average number of rooms", y = "Median value") +
+    scale_color_manual(name = "Borders river",
+                       values = c("goldenrod3", "darkblue"), labels = c("No", "Yes")) +
+    theme_minimal()
+```
+
+
+
+### `ggpairs()`
+
+Finally, we'll introduce a cool function in the `GGally` package that creates a matrix of plots of different types. It's called `ggpairs()`.
+
+Here's what it gives us by default when we apply it to `boston_subset_clean`:
+```{r ggpairs, warning=FALSE, message=FALSE, out.width="90%"}
+# install.packages("GGally")
+library(GGally)
+
+boston_subset_clean %>% ggpairs()
+```
+
+`ggpairs()` is a really flexible function with many arguments. You can use `?ggpairs` to read more about it.
+
+

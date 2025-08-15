@@ -1,0 +1,91 @@
+---
+title: "Lab 10: Principal component analysis"
+author: "STATS 415 GSI team"
+date: "March 29th, 2024"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Reminders about the project
+
+- Proposal due Friday, April 5th at 11:59pm. Final report due Friday, April 26th at 11:59pm. Submit on Gradescope.
+- Proposal (20\%), final report (60\%), reproducibility (20\%).
+- No R code should be in your final report (.pdf file), submit all the code that is used to generate the report separately as .R or .Rmd file.
+- Forming groups:
+    - **On Canvas: Register your group on the groups page on Canvas by March 29th. Each person can add themselves to a group on the People > Project Group tab. Remember: 3 people per group (if you would like to work in a group of 2 or 4, please email one of us).**
+    - On Gradescope: For both the proposal and the final report, one person submits and will be able to add their group members to the submission.The same score applies to every group member unless unequal contributions.
+
+
+
+# Agenda
+
+1. PCA and proportion of variance explained by each component
+2. Project questions
+
+
+
+# Principal component analysis (PCA)
+
+We perform PCA on the \texttt{USArrests} data set from the base R package. Note that the \texttt{apply} function applies a function to each row or column of a data set (1: row, 2: column)
+```{r}
+head(USArrests)
+apply(USArrests, 2, mean)
+apply(USArrests, 2, var)
+```
+
+We can perform PCA using the \texttt{prcomp} function. By default, the variables are centered to have mean 0. By using \texttt{scale = TRUE}, the variables are further scaled to have standard deviation one.
+
+```{r}
+pr.out <- prcomp(USArrests, scale = TRUE)
+names(pr.out)
+```
+
+Note how the output of \texttt{pr.out\$center} and \texttt{pr.out\$scale} match the above.
+
+```{r}
+pr.out$center
+pr.out$scale
+```
+
+\texttt{pr.out\$rotation} gives us the loading vectors.
+
+```{r}
+pr.out$rotation
+```
+
+Notice that these are the eigenvectors of the sample covariance matrix of the scaled data.
+```{r}
+cov_mat <- cov(scale(USArrests))
+eigen(cov_mat)$vectors
+```
+
+\texttt{pr.out\$x} gives us the principal component score vectors for each observation.
+
+```{r}
+pr.out$x[1:5,]
+```
+
+\texttt{pr.out\$sdev} gives the SD of each principal component. Squaring it gives the variance explained by each principal component. Note that this corresponds to the eigenvalues of the sample covariance matrix of the scaled data.
+```{r}
+pr.var <- pr.out$sdev^2
+pr.var
+eigen(cov_mat)$values
+```
+
+The proportion of variance explained by each principal component can be obtained and plotted as follows:
+
+```{r}
+pve <- pr.var/sum(pr.var)
+```
+
+```{r}
+par(mfrow = c(1,2))
+plot(pve, xlab = "PC", ylab = "Prop of var explained", ylim = c(0,1), type = "b")
+plot(cumsum(pve), xlab = "PC", ylab = "Cumulative prop of var explained", ylim = c(0,1), type = "b")
+```
+

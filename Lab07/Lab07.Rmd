@@ -1,0 +1,615 @@
+---
+title: "Lab 7: Cross-validation and the bootstrap"
+author: "STATS 415 GSI team"
+date: "February 23rd, 2024"
+output:
+  pdf_document:
+    toc: yes
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = "", prompt = TRUE)
+knitr::opts_chunk$set(out.width="65%", out.height="65%", fig.align="center") 
+```
+
+
+
+# Cross-validation
+
+In statistics, we use samples to learn about populations.
+In many cases, we assume that our data represent a simple random sample from the population of interest and,
+consequently, our conclusions should generalize to the intended population (provided we have sufficient statistical precision).
+In fact, classical hypothesis testing and confidence intervals require us to consider the **sampling distribution** of our estimates;
+i.e., what *would* happen if we drew many repeated samples and replicated our analysis.
+
+This lab discusses two methods---**cross-validation** and **the bootstrap**---that play off of this idea in a clever and related way.
+Given a single data set, they both draw subsamples from the data (sometimes called **resampling**), refitting the model each time.
+
+We will see that these methods have slightly different (though related) purposes.
+The primary purpose of cross-validation is to **estimate model performance** on unseen data (e.g., the `population MSE').
+
+We've already seen some examples of cross-validation throughout the course.
+The following exercise motivates why it's so important.
+
+**Exercise 1:** Suppose you're a data scientist at an eCommerce company (e.g., Amazon).
+Up until now, your company has relied on hard-coded rules to populate search results.
+Recently, however, you've been developing a machine learning model to more accurately predict what customers are searching for.
+You're preparing to give a presentation to the company's executive team about your work and whether/how it should be incorporated into the product.
+What are the risks of evaluating your model's performance based solely on training data?
+
+Cross-validation attempts to estimate how well a model will perform on a new sample of data from the same population.
+In some situations, you could gather new data and measure how well your model performs.
+That's usually not possible or practical, however, so we almost always validate model performance using subsamples of the original data set.
+
+## The validation set approach
+
+The simplest approach to cross-validation is to divide your data into a training data set and a validation/test data set.
+This is the approach that we've used previously in labs.
+
+
+```{r load_auto}
+library(ISLR2)
+N <- nrow(Auto)
+train_prop <- 0.5
+set.seed(4)
+train_idx <- sample(seq(N), size=round(N * train_prop))
+test_idx <- seq(N)[-train_idx]
+```
+
+We can create separate data sets for modeling.
+
+```{r separate_data}
+Auto_train <- Auto[train_idx,]
+Auto_test <- Auto[test_idx,]
+```
+
+Or we can take advantage of the `subset' argument in many predictive models and work with the original data frame.
+
+```{r subset_arg}
+lm(mpg ~ horsepower, data=Auto, subset=train_idx)
+```
+
+It's also common to separate data into *three* parts: training data, testing data, and **validation data**.
+It might sound like overkill, but there are some situations where it makes a lot of sense.
+Here's an example.
+
+Let's say you want to estimate the fuel efficiency (in MPG: miles per gallon) of a car based on its engine power (in HP: horsepower).
+A quick glance at the data tells us the relationship is almost certainly nonlinear.
+
+```{r hp_mpg_plot}
+plot(
+  Auto$horsepower,
+  Auto$mpg,
+  xlab="Engine Power (HP)",
+  ylab="Fuel Efficiency (MPG)",
+  main="Engine Power is Negatively Correlated with Efficiency"
+)
+```
+
+So we might want to approximate the relationship using polynomial regression.
+The question becomes: How many polynomial terms should we include?
+One common method is to use cross-validation to optimize error on the validation set and save the test set for the final model evaluation.
+
+```{r poly_test}
+test_idx2 <- sample(test_idx, size=round(length(test_idx)/2))
+validation_idx <- as.integer(setdiff(test_idx, test_idx2))
+
+max_poly_terms <- 12
+test_p_degrees <- function(p, test_data) {
+  mod <- lm(mpg ~ poly(horsepower, p), data=Auto_train)
+  preds <- predict(mod, newdata=test_data)
+  mse <- mean((test_data$mpg - preds)^2)
+  sqrt(mse)
+}
+validation_errors <- sapply(
+  seq(max_poly_terms),
+  FUN=function(p) test_p_degrees(p, Auto[validation_idx,])
+)
+test_errors <- sapply(
+  seq(max_poly_terms),
+  FUN=function(p) test_p_degrees(p, Auto[test_idx2,])
+)
+all_errors <- c(validation_errors, test_errors)
+
+plot(
+  seq(max_poly_terms),
+  validation_errors,
+  type="l",
+  xlab="Degree of Polynomial",
+  ylab="rMSE",
+  main="Polynomial Degree vs. Test rMSE",
+  ylim=c(min(all_errors), max(all_errors))
+)
+
+lines(
+  seq(max_poly_terms),
+  test_errors,
+  col=2
+)
+
+abline(v=3, lty=3)
+
+legend("topright", legend=c("Validation", "Test"), col=1:2, lty=1)
+```
+
+Based on our validation-set error, we're going to select a cubic polynomial.
+However, when we report our model's estimated error, it might not be fair to report the validation-set error.
+Why? Again, it comes down to overfitting.
+We tried many different models and selected the one with the lowest error;
+on average, that process will produce underestimates of the population error.
+It would be more accurate to report the test-set error for the cubic polynomial: `r round(validation_errors[3], 2)` MPG.
+
+The validation-set approach to cross-validation certainly has its place.
+It provides a reasonable estimate of the population error/accuracy and it's very easy to implement.
+However, it suffers from at least two shortcomings:
+
+1. Its estimates are quite variable; different random seeds can produce surprisingly different results
+2. The estimates are often a bit conservative because the tested model omits a large portion of the training data.
+
+We will see that other approaches to cross-validation attempt to address these issues.
+
+**Exercise 2:** Try changing the random seed above and re-run the above code chunks.
+With your new random seed, would you still select the cubic model?
+
+## Leave-one-out cross-validation (LOO-CV)
+
+The algorithm for LOO-CV is quite simple:
+
+1. Select one observation from your data set
+2. Fit the model on every data point except the omitted one
+3. Calculate the prediction error on the omitted data point
+4. Repeat 1-3 until you have calculated a prediction error for every data point
+5. Combine the observation-level prediction errors to generate an estimate of MSE, bias, variance, or other aggregated measures of model error
+
+Since the process does not require any randomization, LOO-CV estimates are deterministic (addressing the first issue we pointed out in the last section).
+Also, since each prediction is generated using N-1 data points, the bias is negligible (addressing the second).
+
+In R, we can automatically compute LOO-CV for any generalized linear model using the ```cv.glm()``` function from the `boot` package (you might need to install this with ```install.packages()```).
+Previously, we used the ```glm()``` function to perform logistic regression by passing in the ```family="binomial"``` argument.
+If we use ```glm()``` without the `family = ...` argument, it performs linear regression, just like the ```lm()``` function.
+
+```{r glm_lm_comparison}
+glm.fit=glm(mpg~horsepower,data=Auto)
+coef(glm.fit)
+lm.fit=lm(mpg~horsepower,data=Auto)
+coef(lm.fit)
+```
+
+As we can see, they yield identical estimated models.
+For now, we'll use the ```glm()``` function because we can use it in tandem with ```cv.glm()``` to automatically perform LOO-CV.
+To do so, we first fit the model on the entire data set.
+Then we call `cv.glm(data, model)`, passing in the dataframe and model object.
+
+```{r cv_glm}
+library(boot) ## The package for cv.glm
+glm.fit <- glm(mpg ~ horsepower, data=Auto)
+cv.err <- cv.glm(Auto, glm.fit) ## LOO-CV
+system.time({glm(mpg ~ horsepower, data=Auto)})
+system.time({cv.glm(Auto, glm.fit)})
+cv.err$delta
+```
+
+- As we can see, LOO-CV takes considerably more time, even for a relatively simple model
+- The LOO-CV estimate of the __test__ MSE can be accessed by executing `cv.err$delta[1]`, which is the __first__ number above `r cv.err$delta[1]`.
+- Second number estimates the MSE if our model included all observations in our data set; in the case of LOO-CV, these numbers are nearly identical, especially with large data sets
+
+We can repeat this procedure for increasingly complex polynomial fits.
+We iteratively fit polynomial regressions of order $p = 1$ to $p = 12$, compute the associated cross-validation error, and store it in the $p$-th element of the vector ```cv.error```.
+
+```{r cv_glm_loop}
+cv.error <- numeric(max_poly_terms)
+for (p in seq(max_poly_terms)) {
+  glm.fit <- glm(mpg ~ poly(horsepower, p), data=Auto)
+  cv.error[p] <- sqrt(cv.glm(Auto,glm.fit)$delta[1])
+}
+cv.error
+```
+
+```{r loocv_plot}
+plot(
+  seq(max_poly_terms),
+  test_errors,
+  type="l",
+  xlab="Degree of Polynomial",
+  ylab="Test rMSE",
+  main="Polynomial Degree vs. Test rMSE",
+  ylim=c(min(all_errors), max(all_errors))
+)
+
+lines(
+  seq(max_poly_terms),
+  validation_errors,
+  col=2
+)
+
+abline(v=3, lty=3)
+
+lines(
+  seq(max_poly_terms),
+  cv.error,
+  col=3
+)
+
+legend("topright", legend=c("Test", "Validation", "LOO-CV"), col=1:3, lty=1)
+```
+
+Then we can compare the cross-validated test MSE among different models. We see a sharp drop in the estimated test MSE between the linear and quadratic fits, but then no clear improvement from using higher-order polynomials.
+We also get a stable estimate for test MSE.
+
+LOO-CV seems pretty great;
+it solved the two primary issues with the validation set approach.
+So why don't we always use LOO-CV?
+It's time consuming....
+
+**Exercise 3:** Calculate how many models `cv.glm` fit in order to produce the above plot.
+
+**Solution:** We tried out 12 different model forms (polynomial of degree 1 up to 12).
+For each of these forms, we had to fit the model N=196 times.
+So, in total, `cv.glm()` had to fit the model 12*196 = 2,352 times!
+In general, LOO-CV won't scale well to large data sets.
+
+**Fun fact:** In the case of linear regression, there are actually simple formulas to update the model estimates if you add or delete an observation, so we could make the above code much more efficient.
+That's a fairly unique feature of linear regression, however.
+In general, LOO-CV is much more time consuming.
+
+Even if you can perform LOO-CV in a computationally feasible way, it's not necessarily the best thing you could do.
+As mentioned in class, the model estimates are highly correlated when you perform LOO-CV, which leads to high variance in our estimates of model performance.
+
+## K-fold cross-validation
+
+K-fold cross-validation is somewhat of a compromise between the validation set approach and LOO-CV.
+Here's the process:
+
+1. Split the data into $k$ folds (subsets)
+2. Choose one of the $k$ folds (let's call it the $j$-th fold)
+3. Fit the model using all data except fold $j$
+4. Calculate the prediction error on fold $j$
+5. Repeat 2-4 on the remaining folds
+6. Aggregate the prediction errors to estimate MSE, bias, variance, or some other aggregate error metric
+
+Figure 1 visually depicts the process (borrowed from [Wikipedia](https://en.wikipedia.org/wiki/Cross-validation_(statistics)#/media/File:K-fold_cross_validation_EN.svg)).
+
+![Diagram showing how k-fold cross-validation works](./k_fold_diagram.pdf)
+
+The ```cv.glm()``` function can also be used to implement $k$-fold CV.
+Below we use $k = 10$, but you could easily try out other values.
+
+```{r k_fold}
+cv.error.k = numeric(max_poly_terms)
+for (i in seq(max_poly_terms)){
+  glm.fit <- glm(mpg ~ poly(horsepower, i), data=Auto)
+  cv.error.k[i] <- sqrt(cv.glm(Auto, glm.fit, K=10)$delta[1])
+ }
+cv.error.k
+```
+
+A few quick notes on the code:
+
+- For 10-fold CV, we only have to add the argument `K = 10` in the function `cv.glm()`
+- Still, we are only using the **first** number in the `delta` element
+- It runs **much** faster than the LOO-CV
+
+We still see little evidence that using cubic or higher-order polynomial terms leads to lower test error than simply using a quadratic fit.
+We also obtain a very similar estimate for rMSE.
+
+```{r k_fold_plot}
+plot(seq(max_poly_terms), cv.error.k, type = 'l',
+     xlab = 'Degree of Polynomial', ylab = 'Test rMSE', main = '10-fold-CV vs LOO-CV', col=1)
+lines(seq(max_poly_terms), cv.error, type = 'l', col=2)
+legend('topright',legend = c('10-fold-CV','LOO-CV'), col = 1:2, pch = 1, lty = 1)
+```
+
+The k-fold CV method is much more stable than the validation set approach.
+However, the results will differ if we re-run our code with different random seeds because the folds are randomly assigned.
+Let's run k-fold CV 5 more times and see how much our results change.
+
+```{r k_fold_reps}
+plot(
+  seq(max_poly_terms),
+  cv.error.k,
+  type = 'l',
+  xlab = 'Degree of Polynomial',
+  ylab = 'rMSE',
+  main = 'Different replications of 10-fold-CV',
+  col=1)
+
+for (run in 2:6) {
+  for (p in seq(max_poly_terms)) {
+    glm.fit <- glm(mpg~poly(horsepower, p), data=Auto)
+    cv.error.k[p] <- sqrt(cv.glm(Auto, glm.fit, K=10)$delta[1])
+    }
+  lines(
+    seq(max_poly_terms),
+    cv.error.k,
+    type = 'l',
+    xlab = 'Degree of Polynomial',
+    ylab = 'Test MSE',
+    col = run
+  )
+  }
+```
+
+There's a decent amount of variability, but the computational gains are usually more than enough to make up for it.
+
+## K-fold cross-validation for KNN
+
+Now we illustrate cross-validation for KNN.
+We can't use the `cv.glm` function, but there's another package named `caret` that can help us out.
+To switch things up, we'll turn the MPG prediction problem into a classification problem.
+We'll try to predict which cars have above-average fuel efficiency.
+Let's load the library and prepare our data.
+
+```{r high_mpg}
+library(caret)
+Auto_new <- Auto[, c('mpg', 'horsepower', 'weight', 'acceleration')]
+Auto_new$high_mpg <- as.factor(Auto$mpg > mean(Auto$mpg))
+```
+
+Now we're ready to start cross-validating.
+
+```{r knn_k_fold}
+train_control<- trainControl(method="cv", number=5)
+k_range = data.frame(k = seq(1, 300, by=10))
+res_CV_KNN <- train(
+  high_mpg ~ horsepower + weight + acceleration,
+  method = "knn",
+  preProcess = c("center","scale"),
+  tuneGrid = k_range,
+  trControl = train_control,
+  metric = "Accuracy",
+  data = Auto_new
+)
+```
+
+Let's break down the code:
+
+- First we define the options for CV by the function `trainControl()`. This option is stored in `train_control`. The argument `number = 5` means 5-fold CV.
+- Then we train the CV-KNN by `train()`.
+    + The first argument specifies the model. The syntax is more like `lm()` this time, different from the `knn()` function we've been using.
+    + `method = "knn"` specifies we are training a KNN model.
+    + `preProcess = "scale"` specifies we are standardizing data.
+    + `tuneGrid` specifies all the k-values we want to compare with CV. It has to be a `data.frame`.
+    + `metric = "Accuracy"` specifies the measurement of 'performance'. Set this to `"RMSE"` for regression.
+
+```{r knn_plot}
+# The best model
+res_CV_KNN$bestTune
+
+# Printing the results 
+print(res_CV_KNN)
+
+## Plot the error rates
+plot(
+  1 - res_CV_KNN$results$Accuracy ~ k_range$k,
+  type = 'b',
+  main = '5-fold CV error rate vs k', 
+  xlab = 'K',
+  ylab = 'Error rate'
+)
+```
+
+The error rate drops until about K=80 and then it begins to increase fairly quickly.
+
+**Exercise 4:** Use the `caret` package to run 5-fold cross-validation on KNN **regression**, using the raw `mpg` variable as the response variable.
+Does the optimal value of K change?
+
+**Solution:**
+
+```{r knn_reg}
+k_range_reg = data.frame(k = seq(1, 100, by=2))
+res_CV_KNN_reg <- train(
+  mpg ~ horsepower + weight + acceleration,
+  method = "knn",
+  preProcess = c("center", "scale"),
+  tuneGrid = k_range_reg,
+  trControl = train_control,
+  metric = "RMSE",
+  data = Auto_new
+)
+
+# The best model
+res_CV_KNN_reg$bestTune
+
+# Printing the results 
+#print(res_CV_KNN_reg)
+
+## Plot the error rates
+plot(
+  res_CV_KNN_reg$results$RMSE ~ k_range_reg$k,
+  type = 'b',
+  main = '5-fold CV error rate vs k', 
+  xlab = 'K',
+  ylab = 'Error rate'
+)
+```
+
+# The bootstrap
+
+## Introduction to bootstrap procedures
+
+### Motivation
+
+Let $x_1, \dots, x_n$ be i.i.d samples with distribution $F$ and $x_{(1)}, \dots, x_{(n)}$ be the corresponding order statistics.
+Let $\hat{m}_n = x_{(n/2)}$ be an estimator of the median $m = F^{-1}(1/2)$.
+How can we do inference for $m$?
+
+In this case, we can derive the distribution of $m$ with the CLT
+
+\begin{align*}
+\sqrt{n}(\hat{m}_n - m) \to \mathcal{N}\left(0, \frac{1}{4f(m)^2}\right)
+\end{align*}
+
+In that case, we can estimate $f(m)$ and then carry out inference. 
+Or, we can use bootstrap.
+
+### Bootstrap procedure
+
+Again suppose we have $x_1, \dots, x_n$ be i.i.d samples with distribution $F$.
+The goal of our procedure is to perform inference about a statistic $\hat{\theta} = S(x)$ where $x = (x_1, \dots, x_n)$.
+
+The bootstrap procedure is as follows
+
+1. Sample $\{x_1^*, \dots, x_n^*\}$ with replacement from $\{x_1, \dots, x_n\}$.
+2. Calculate $\hat{\theta}^* = s(x^*)$ where $x^* = (x_1^*, \dots, x_n^*)$.
+3. Repeat steps 1-2 a total of $B$ times to get $\hat{\theta}_1^*, \dots, \hat{\theta}_B^*$, from which a bootstrap distribution of $\hat{\theta}$ can be derived. 
+
+This sampling approach---sample with replacement form the original data set---is called the empirical bootstrap. 
+It was invented by Bradley Efron: [paper link](https://projecteuclid.org/journals/annals-of-statistics/volume-7/issue-1/Bootstrap-Methods-Another-Look-at-the-Jackknife/10.1214/aos/1176344552.full).
+
+Some possible quantities of interest:
+
+- Bootstrap estimate of variance
+
+$$
+  \hat{\text{Var}}(\hat{\theta}) = \frac{1}{B-1} \sum_{b = 1}^B ( \hat{\theta}_b^* - \bar{\theta}_b^*)^2,
+\quad \text{where}\ \,
+\bar{\theta}_b^* = \frac{1}{B}\sum_{b = 1}^B  \hat{\theta}_b^*
+$$
+
+- Bootstrap confidence interval
+
+$$
+\hat{\theta} \pm z_{1-\alpha / 2} \sqrt{\hat{\operatorname{Var}}(\hat{\theta})}
+$$
+
+if $\hat{\theta}$ is asymptotically normal. Otherwise we can use quantiles
+
+$$
+\left( \hat{\theta}_{([\alpha B / 2])}^{*}, \hat{\theta}_{([(1-\alpha) B / 2])}^{*}. \right)
+$$
+
+
+### Why does the bootstrap work?
+Define the empirical cumulative distribution function as 
+$$
+\hat{F}_n(u) = \frac{1}{n} \sum_{i = 1}^n \mathbb{I}(x_i < u).
+$$
+
+The bootstrap samples $x_1^*, \dots, x_n^*$ are generated independently from $\hat{F}_n$ given the data $x_1, \dots, x_n$.
+
+Since $\hat{F}_n \approx F$, we hope that $M_n(\hat{\theta}^* - \hat{\theta}) \vert x_1, \dots, x_n$ has the same limiting distribution as $M_n(\hat{\theta} - \theta)$.
+
+Practically, this would be similar to creating a histogram of your data (with little/no binning) and assuming the histogram represented the population distribution of your data.
+
+![Figure: Bootstrap algorithm for estimating the standard error of a statistic $\hat{\theta} = s(x)$ (from Efron and Tibshirani, 1993).](./bootstrap_schematic.png)
+
+### A simple example
+
+As a simple example, we can compute the variance of the median of a sample from a $\mathcal{N}(0, 1)$ distribution.
+
+```{r simple_bootstrap}
+set.seed(0)
+n <- 1000
+X <- rnorm(n)
+X_med <- median(X)
+
+B <- 10000
+X_med_BT <- numeric(B)
+for(i in seq(B)){
+  w <- sample(n, n, replace=T)
+  X_BT <- X[w]
+  X_med_BT[i] <- median(X_BT)
+}
+cat("Bootstrap variance:", mean((X_med_BT - mean(X_med_BT))^2), "\n")
+cat("Theoretical variance:", 1 / (4 * n * dnorm(0)^2), "\n")
+```
+
+That's pretty close!
+
+## Bootstrap in regression
+
+Now consider the linear model $y_i = x_i^T \beta + \epsilon_i$.
+
+We'll demonstrate two types of bootstrapping for this problem:
+
+- Empirical bootstrap (paired bootstrap)
+- Residual bootstrap
+
+We'll compare these methods for a univariate regression problem on the `faithful` data set (included in base R).
+```{r gen_data}
+data1 <- faithful
+head(data1)
+```
+
+The simple OLS model for these data is
+```{r ols_faithful}
+fit = lm(waiting ~ eruptions, data=data1)
+fit_coeff = fit$coefficients
+summary(fit)
+```
+
+### Empirical bootstrap
+
+This procedure is a direct generalization from the bootstrap for a single $x$ into the regression setting.
+
+The procedure is 
+
+1. Sample data pairs $(y_1^*, x_1^*), \dots, (y_n^*, x_n^*)$ with replacement from $(y_1, x_1), \dots, (y_n, x_n)$
+2. Fit OLS to the bootstrap sample ${y^*, x^*}$ and calculate $\hat{\beta}^*$.
+3. Repeat steps 1-2 a total of $B$ times to get a bootstrap distribution of $\hat{\beta}^*$
+
+The bootstrap estimates for variance and confidence intervals can be computed with the same procedure as the usual empirical bootstrap.
+
+Below is an example of the empirical bootstrap procedure used on the `faithful` data set (with the regression model we computed earlier).
+```{r empirical_regression}
+n <- nrow(data1)
+B <- 10000
+
+coeff_BT_e <- matrix(NA, nrow=B, ncol=2)
+for(i in seq(B)){
+  w <- sample(n, n, replace=TRUE)
+  data1_BT <- data1[w,]
+  fit_BT = lm(waiting ~ eruptions, data=data1_BT)
+  coeff_BT_e[i,] <- fit_BT$coefficients
+}
+
+var(coeff_BT_e) # covariance matrix for estimated coefficients
+quantile(coeff_BT_e[,1], c(0.025, 0.975)) # confidence interval for intercept
+quantile(coeff_BT_e[,2], c(0.025, 0.975)) # confidence interval for slope
+```
+
+### Residual bootstrap
+
+The residual bootstrap procedure is as follows
+
+1. Fit OLS to the original data set and let $e_i = y_i - x_i^T \hat{\beta}$.
+2. Sample $e_1^*, \dots, e_n^*$ with replacement from $e_1, \dots, e_n$.
+3. Fit OLS to the bootstrap sample $\{y^*, x \}$ where $y_i^* = x_i^T\hat{\beta} + e_i^*$ and extract the estimated coefficients $\hat{\beta}^*$.
+4. Repeat steps 2-3 a total of B times to get the bootstrap distribution of $\hat{\beta}^*$.
+
+**Exercise 5:** Implement the residual bootstrap on the faithful data set.
+
+**Solution:**
+
+```{r resid_faithful}
+y_predict <- predict(fit)
+
+coeff_BT_res <- matrix(NA, nrow=B, ncol=2)
+for(i in 1:B){
+  w <- sample(n, n, replace=TRUE)
+  y_bt <- y_predict + fit$residuals[w]
+  data1_BT <- data.frame(eruptions=data1$eruptions, waiting=y_bt)
+  fit_BT = lm(waiting ~ eruptions, data=data1_BT)
+  coeff_BT_res[i,] = fit_BT$coefficients
+}
+
+var(coeff_BT_res) # covariance matrix for estimated coefficients
+quantile(coeff_BT_res[,1], c(0.025, 0.975)) # confidence interval for intercept
+quantile(coeff_BT_res[,2], c(0.025, 0.975)) # confidence interval for slope
+```
+
+### Comparison of the methods
+
+Lastly, let's place all of the results side by side.
+In doing so, we see that the three methods produce very comparable results.
+
+| Method    |                Lower CI (intercept)               |                Upper CI (intercept)               |                  Lower CI (slope)                 |                  Upper CI (slope)                 |
+|-----------|:-------------------------------------------------:|:-------------------------------------------------:|:-------------------------------------------------:|:-------------------------------------------------:|
+| Empirical | `r quantile(coeff_BT_e[,1],c(0.025,0.975))[1]`    | `r quantile(coeff_BT_e[,1],c(0.025,0.975))[2]`    | `r quantile(coeff_BT_e[,2],c(0.025,0.975))[1]`    | `r quantile(coeff_BT_e[,2],c(0.025,0.975))[2]`    |
+| Residual  | `r quantile(coeff_BT_res[,1],c(0.025,0.975))[1]`  | `r quantile(coeff_BT_res[,1],c(0.025,0.975))[2]`  | `r quantile(coeff_BT_res[,2],c(0.025,0.975))[1]`  | `r quantile(coeff_BT_res[,2],c(0.025,0.975))[2]`  |
+| OLS       | `r confint(fit)[1,1]`                             | `r confint(fit)[1,2]`                             | `r confint(fit)[2,1]`                             | `r confint(fit)[2,2]`                             |
+
+
+- Residual Bootstrap: This method assumes that the residuals are identically and independently distributed. It also assumes that the model structure is correctly specified. If these assumptions are violated, the residual bootstrap may provide misleading results.
+
+- Empirical Bootstrap: Since it resamples the entire data set, the empirical bootstrap makes fewer assumptions about the data (model agnostic). However, it might not be as efficient as the residual bootstrap when the model structure is correctly specified.

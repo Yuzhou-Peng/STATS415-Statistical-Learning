@@ -1,0 +1,247 @@
+---
+title: "Lab 5: Logistic regression"
+author: "STATS 415 GSI team"
+date: "February 9th, 2024"
+output:
+  pdf_document:
+    toc: yes
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Logistic regression
+
+Recommended reading: ISLR 4.1, 4.2, 4.3. The first part of today's lab is based on ISLR 4.7.2.
+
+Logistic regression is one of the most basic and widely used methods for classification. As the name implies its application in `R` mimics that of linear regression. However instead of predicting the $Y_i$ as linear in the covariates we assume that
+$$ Y_i\sim \text{Bernoulli}(p_i) $$
+and then model the log-odds, or logit, as linear in these covariates so that
+$$ \text{logit}(p_i) = \log\left(\frac{p_i}{1-p_i}\right) = \beta_0+\beta_1x_{11}+\cdots+\beta_px_{1p}. $$
+
+Let's look at how to perform logistic regression in `R` on the `Smarket` dataset.
+```{r message = FALSE}
+library(tidyverse)
+library(ISLR2)
+head(Smarket)
+summary(Smarket)
+# Smarket %>% ggplot(aes(x = Year, y = Volume)) + geom_point() + theme_classic()
+# Smarket %>% ggplot(aes(x = Lag1, y = Direction)) + geom_boxplot() + theme_classic()
+# Smarket %>% ggplot(aes(x = Volume, y = Direction)) + geom_boxplot() + theme_classic()
+```
+
+Logistic regression is used for binary classification. In this dataset we have the variable `Direction` which can be predicted using the other variables in the dataset (excluding year). We can do this with the `glm` command:
+```{r}
+# ?glm
+# Fit model to predict direction based on everything except year
+glm.fit = glm(Direction ~ Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
+              data = Smarket, family = binomial)
+```
+
+As with linear regression we can get a quick look at the fit using `summary`:
+```{r}
+summary(glm.fit)
+```
+
+This gives us a coefficient summary table as with linear regression which allows us to get estimates for the betas and significance from their associated p-values.
+
+Interpretation of coefficients: ISLR page 135. But in this case we're less concerned about interpreting coefficients (which don't seem to be significantly different from zero) and more concerned about using them to predict direction.
+
+We can also get confidence intervals for the coefficients with `confint`:
+```{r}
+# All of the intervals contain zero
+confint(glm.fit)
+```
+
+One object of central interest is predicting the probabilities of belonging to each of the classes (Up and Down in this case). We can get the predicted probabilities for the training data with `predict`:
+```{r}
+# ?predict
+# hist(predict(glm.fit))
+probs = predict(glm.fit, type = "response")
+head(probs)
+# hist(probs) # What does this tell us about this classification task?
+# table(round(probs))/nrow(Smarket)
+```
+
+Naturally logistic regression is just interested in predicting the probability that each observation belongs to each class. It doesn't classify the observations automatically. We can force a classification by assigning each observation with a predicted probability below a threshold to class zero and the other to class one. 
+
+We know that these values correspond to the probability of the market going up, rather than down, because the `contrasts()` function indicates that R has created a dummy variable with a 1 for Up.
+```{r}
+contrasts(Smarket$Direction)
+# str(Smarket$Direction)
+```
+
+For example we can assign everything with a predicted probability below .5 to class zero (down). 
+```{r}
+pred = 1*(probs > .5)
+# Equivalent: ifelse(probs > 0.5, "Up", "Down") or round(probs)
+
+head(pred)
+# plot(as.factor(pred))
+```
+
+We can then calculate the classification error on the full dataset:
+```{r}
+truth = (Smarket$Direction=='Up')*1
+head(truth)
+
+err = mean(truth != pred)
+print(err)
+```
+
+And so we have a classification error of 47.84% (52.16% accuracy). We can also make a confusion matrix:
+```{r}
+# Which of the two types of error are we making more of?
+table(pred,truth)
+```
+
+However we don't care very much about the accuracy of our model on the observations on which it was trained. We care more about its accuracy on test observations. We'd like to split our data in to a training and test set, fit the data on the training set, and calculate the error on the test set. 
+
+Since these data are chronological, we'll use the earlier observations (pre-2005) as a training set and the most recent year (2005) as the test set. This gives us roughly an 80% train/20% test split:
+```{r}
+train_index = which(Smarket$Year < 2005)
+train.data = Smarket[train_index,]
+test.data = Smarket[-train_index,]
+# nrow(train.data)/nrow(Smarket)
+```
+
+We can then fit a logistic regression model on the training set:
+```{r}
+train.fit = glm(Direction ~ Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
+                data = train.data, family = binomial)
+# summary(train.fit)
+```
+
+And we can use it to predict the classes on the training set and the test set:
+```{r}
+# Train
+pred_prob_train = predict(train.fit, type = "response")
+pred_class_train = ifelse(pred_prob_train > 0.5, "Up", "Down")
+table(train.data$Direction, pred_class_train)
+error_train = mean(pred_class_train != train.data$Direction)
+error_train
+
+# Test
+pred_prob_test = predict(train.fit, test.data, type = "response")
+pred_class_test = ifelse(pred_prob_test > 0.5, "Up", "Down")
+table(test.data$Direction, pred_class_test)
+error_test = mean(pred_class_test != test.data$Direction)
+error_test
+```
+
+We can see that the test error is larger than the training error. This is not surprising, as the training error rate tends to underestimate the test error rate.
+
+Also, our accuracy on the test set is less than 50%. This is worse than random guessing! It's also worse than if we just guessed "Up" every day.
+
+What could we do to improve the predictive accuracy of our model? One strategy would be to drop some of the predictors (e.g., drop all of the lags except `Lag1` and `Lag2`), as we saw that none of them are statistically significant. They tried this at the end of 4.7.2 in ISLR and it worked slightly better, though not much. You can check it out on your own if you're interested.
+
+
+
+# Multinomial logistic regression
+
+Multinomial logistic regression is a classification method that generalizes logistic regression to problems where the response variable has more than two possible discrete outcomes.
+
+We will use the `Titanic` dataset. There's a version that's built into `R`, but it's formatted a little weird. So instead, we'll use a version from the `titanic` package that's already split into training (roughly 70%) and test (roughly 30%).
+```{r}
+# install.packages("titanic")
+library(titanic)
+# ?titanic_train
+glimpse(titanic_train)
+glimpse(titanic_test)
+```
+
+First, some data cleaning. This isn't the focus of today's lab, so don't worry too much about the details. We're just dropping uninformative variables (including `Survived`, which shows up in train but not test), converting things to factors as necessary, and filtering out all NAs or blank values.
+```{r}
+titanic_train = titanic_train %>%
+                  select(Pclass, Sex, Age, SibSp, Parch, Embarked, Fare) %>%
+                  mutate(Pclass = as.factor(Pclass),
+                         Sex = as.factor(Sex),
+                         Embarked = as.factor(Embarked)) %>%
+                  filter(Embarked != "") %>%
+                  drop_na()
+summary(titanic_train)
+
+titanic_test = titanic_test %>%
+                  select(Pclass, Sex, Age, SibSp, Parch, Embarked, Fare) %>%
+                  mutate(Pclass = as.factor(Pclass),
+                         Sex = as.factor(Sex),
+                         Embarked = as.factor(Embarked)) %>%
+                  drop_na()
+summary(titanic_test)
+```
+
+Our goal: Classify passenger class (1st class, 2nd class, or 3rd class) based on the other variables. This is a multi-class classification problem.
+```{r}
+titanic_train %>%
+  ggplot(aes(x = Pclass)) +
+  geom_bar(col = "black", fill = "khaki3") +
+  labs(x = "Passenger class", y = "Frequency") +
+  theme_minimal()
+```
+
+Let's fit a model to predict `Pclass` based on `Sex`, `Age`, `SibSp`, `Parch`, `Embarked`, and `Fare`. For a refresher on the details of multinomial logistic regression, check out ISLR 4.3.5. (How does the model compare to the binary logistic regression model from above?).
+
+There are a few different way to fit a multinomial logistic model in `R`, but we'll use the `multinom()` function from the `nnet` package:
+```{r}
+library(nnet)
+# ?multinom
+mod <- multinom(Pclass ~ ., data = titanic_train)
+```
+
+The model summary looks a little different from what we've seen before:
+```{r}
+# Practice: Can you interpret the coefficients? ISLR 4.3.5 explains how.
+summary(mod)
+```
+
+Just like with binary logistic regression, we can use the `predict()` function to get the predicted probabilities and classes for each passenger. We can use the predicted classes to compute the classification accuracy on the training set:
+```{r}
+# Predicted probabilities
+titanic_pred_prob_train = predict(mod, type = "probs")
+
+# Predicted classes
+titanic_pred_class_train = predict(mod, type = "class")
+
+# Confusion matrix
+table(true = titanic_train$Pclass,
+      predicted = titanic_pred_class_train)
+
+# Training accuracy
+mean(titanic_pred_class_train == titanic_train$Pclass)
+```
+
+And we can do the same thing for the test set:
+```{r}
+# Predicted probabilities
+titanic_pred_prob_test = predict(mod, titanic_test, type = "probs")
+
+# Predicted classes
+titanic_pred_class_test = predict(mod, titanic_test, type = "class")
+
+# Confusion matrix
+table(true = titanic_test$Pclass,
+      predicted = titanic_pred_class_test)
+
+# Test accuracy
+mean(titanic_pred_class_test == titanic_test$Pclass)
+```
+
+We can also get the model's predicted class probabilities for certain values of the predictors. (This also works for binary logistic regression models that are fitted using `glm()`.)
+
+For example, what would be the predicted `Pclass` for a female passenger who is 26 years old, has 0 siblings and 2 children aboard, paid a fare of 32, and embarked at Q?
+```{r}
+new_passenger <- data.frame(Sex = "female", Age = 26,
+                            SibSp = 0, Parch = 2, Fare = 32, Embarked = "Q")
+predict(mod, newdata = new_passenger, type="probs") %>% round(2)
+predict(mod, newdata = new_passenger, type="class")
+```
+
+
+
+**EXERCISE:** What would be the expected accuracy if we guessed randomly? Is our accuracy good? Can we do better? If yes, then how? 
+
+

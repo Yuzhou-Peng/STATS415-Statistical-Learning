@@ -1,0 +1,765 @@
+---
+title: "Lab 3: Linear Regression in R"
+author: "Stats 415 GSI Team"
+date: "January 25th, 2024"
+
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = "", prompt = TRUE)
+knitr::opts_chunk$set(out.width="65%", out.height="65%", fig.align="center") 
+```
+
+# Introduction
+
+In today's lab, we'll learn how to fit and analyze linear regression models in `R` using the `Boston` data set. This material is based on section 3.6 of An Introduction to Statistical Learning. We've also included the exploratory data analysis material from last week in case you want to reference it.
+
+First, some logistics:
+
+- Updated homework submission policy: Please use Rmd to include all your written responses and code for your homework solution, and submit ONLY the rendered pdf/html file to Gradescope. In light of ambiguity of your submission, we will ask for the original Rmd file.
+- For HW1, any PDF submission (not necessarily produced from an Rmd file) is permitted.
+- Lab recording will be available every Friday — see the "Lab Recordings" tab on Canvas.
+
+
+
+# Exploratory data analysis with the `Boston` data set
+
+In this lab, we'll practice applying some of the `R` operations introduced above on a real data set. The data set we'll be working with is called `Boston`, and it's in the `ISLR2` package (the package for our textbook, An Introduction to Statistical Learning). We'll also need the `tidyverse` package, which contains a lot of helpful subpackages. So we'll need to install and load `ISLR2` and `tidyverse`:
+```{r install and load ISLR2, message=FALSE}
+# Install if necessary
+# install.packages("ISLR2")
+# install.packages("tidyverse")
+
+# Load
+library(ISLR2)
+library(tidyverse)
+```
+
+In a week or two, we'll have a lab on linear regression where we fit some regression models using this data set. Today, our goal is to learn about the `Boston` data through exploratory data analysis.
+
+Once the `ISLR2` package is loaded, the data frame is automatically stored in an object called `Boston`. We can access the data frame's documentation page with the following command:
+```{r boston documentation}
+?Boston
+# Equivalent: help(Boston)
+```
+
+The documentation page tells us that `Boston` records information about housing values in 506 Boston suburbs. It tells us that the data frame has 506 rows and 13 columns, and it provides a list of these 13 variables. Each row represents one suburb, and each column records information about that suburb.
+
+If we hadn't checked the documentation page, we could also access some of this information ourselves:
+```{r boston details 1}
+# Number of rows and columns
+nrow(Boston)
+ncol(Boston)
+```
+
+```{r boston details 2}
+# List of variables and their types
+# glimpse() is basically equivalent to str()
+glimpse(Boston)
+```
+
+We can also look at a few rows of the data frame and get a brief numerical summary of each variable:
+```{r Boston summary 1}
+# Print first 3 rows
+head(Boston, 3)
+```
+
+```{r Boston summary 2}
+# Numerical summaries of all variables
+summary(Boston)
+```
+
+In our upcoming lab on linear regression, we'll use `medv` (the median value of homes in thousands of dollars) as our response variable, and we'll use the other variables in the data set as predictors.
+
+Before we move on, we should formally introduce the pipe operator `%>%`, which you've probably seen scattered throughout the earlier parts of the lab. The pipe is very useful when you want to chain a bunch of `R` functions one after the other:
+```{r pipe 1}
+# This is equivalent to head(Boston, 3)
+Boston %>% head(3)
+```
+
+```{r pipe 2}
+# This is equivalent to nrow(head(Boston, 3))
+Boston %>% head(3) %>% nrow()
+```
+
+As you can imagine, these chains of functions can get really long when you're performing complicated tasks. We'll see some examples below.
+
+
+
+## Cleaning data with `dplyr`
+
+Data sets are usually messy, and you'll often want (or need) to clean them to make them more suitable for analysis. Some common data cleaning tasks include:
+
+- Dealing with missing values
+- Changing variable types
+- Removing unnecessary variables, transforming existing variables, or constructing new ones
+- Filtering or sorting rows
+- etc.
+
+The `dplyr` package, which is part of `tidyverse`, can be used for all of the above (and more). [Here](https://dplyr.tidyverse.org) is the `dplyr` documentation page, and you can also check out chapter 5 of [R for Data Science](https://r4ds.had.co.nz/).
+
+
+
+### `filter()`
+
+`Boston` actually doesn't have any missing values:
+```{r sum NAs}
+sum(is.na(Boston))
+```
+
+But if there were missing values, here's how you could remove them for certain combinations of variables:
+```{r drop NAs 1, eval=FALSE}
+# Remove all rows where crim is missing
+Boston %>%
+  filter(!is.na(crim))
+```
+
+```{r drop NAs 2, eval=FALSE}
+# Remove all rows where crim is missing or dis is missing
+# (equivalent to keeping all rows where crim is not missing and dis is not missing)
+Boston %>%
+  filter(!is.na(crim) & !is.na(dis))
+```
+
+```{r drop NAs 3, eval=FALSE}
+# Remove all rows where crim and dis are both missing
+Boston %>%
+  filter(! (is.na(crim) & is.na(dis)) )
+```
+
+```{r drop NAs 4, eval=FALSE}
+# Remove all rows containing any missing values
+Boston %>%
+  drop_na()
+```
+
+Instead of dropping missing values, you may want to impute them (e.g., by replacing missing values with the mean or median of the variable). We won't cover missing value imputation in this lab, but it can be done with a `tidyverse` function called `replace_na()`. You could also use the `mutate()` function, which we'll introduce below.
+
+The `filter()` function has lots of uses beyond dealing with NAs. For example, you might want to make a plot or compute some summary statistics for a certain subset of a data frame. For now, here are some arbitrary examples:
+```{r filter examples 1, eval=FALSE}
+# Filter to suburbs that border the Charles river
+Boston %>%
+  filter(chas == 1)
+```
+
+```{r filter examples 2, eval=FALSE}
+# Filter to suburbs that border the Charles river AND have a crime rate greater than 1
+Boston %>%
+  filter(chas == 1, crim > 1)
+```
+
+```{r filter examples 3, eval=FALSE}
+# Another way of doing the same thing
+Boston %>%
+  filter(chas == 1) %>%
+  filter(crim > 1)
+```
+
+```{r filter examples 4, eval=FALSE}
+# Filter to suburbs with a radial highway accessibility index of 1, 2, or 3
+# Note: There are other ways to do this one
+Boston %>%
+  filter(rad %in% c(1, 2, 3))
+```
+
+```{r filter examples 5, eval=FALSE}
+# Filter to suburbs with a radial highway accessibility index that's NOT 1, 2, or 3
+Boston %>%
+  filter(! (rad %in% c(1, 2, 3)) )
+```
+
+
+
+### `arrange()`
+
+The `arrange()` function allows you to sort the rows of the data frame by one or more columns. It's especially useful when the rows of your data frame have a natural order (e.g., the data were recorded chronologically by year/month/day/etc). The `Boston` data set doesn't really have a natural order, but we can still see how it works:
+```{r arrange examples 1, eval=FALSE}
+# Sort by crime rate (lowest to highest)
+Boston %>%
+  arrange(crim)
+```
+
+```{r arrange examples 2, eval=FALSE}
+# Sort by crime rate (highest to lowest)
+Boston %>%
+  arrange(desc(crim))
+```
+
+```{r arrange examples 3, eval=FALSE}
+# Sort by multiple variables
+# Note: The View() function allows us to look at the sorted data frame in a new tab
+Boston %>%
+  arrange(rad, desc(crim), indus) %>% View()
+```
+
+
+
+### `select()`
+
+The `select()` function allows us to select, remove, rename, and reorder the columns of a data frame:
+```{r select examples 1, eval=FALSE}
+# Select medv, rm, and lstat
+Boston %>%
+  select(medv, rm, lstat)
+```
+
+```{r select examples 2, eval=FALSE}
+# Select the same three variables, but in a different order
+Boston %>%
+  select(lstat, medv, rm)
+```
+
+```{r select examples 3, eval=FALSE}
+# Same thing, but rename medv
+Boston %>%
+  select(lstat, median_value = medv, rm)
+```
+
+```{r select examples 4, eval=FALSE}
+# Select all variables except ptratio
+Boston %>%
+  select(-ptratio)
+```
+
+```{r select examples 5, eval=FALSE}
+# Select all variables except ptratio and age
+Boston %>%
+  select(-c(ptratio, age))
+```
+
+```{r select examples 6, eval=FALSE}
+# Select medv and variables that start with the letter "r"
+Boston %>%
+  select(medv, starts_with("r"))
+```
+
+So far we've been exploring these functions without saving any of the changes we're making to the `Boston` data frame, but you'll often want to store your cleaned/modified data frame as a new object.
+
+For the rest of the lab, let's work with a subset of our original data frame. (This is just for the purposes of demonstration; in practice, you probably wouldn't want to discard a bunch of variables unless you had reason to.) Suppose we want to analyze the relationship between median home value and four covariates: crime rate, nitrogen oxide concentration, average number of rooms, and whether or not the suburb borders the Charles River.
+```{r save new data frame}
+# Select a few columns, rename them, and sort by median home value
+boston_subset <- Boston %>%
+                  select(value = medv,
+                         crime_rate = crim,
+                         nitrogen_oxide = nox,
+                         borders_river = chas,
+                         rooms = rm) %>%
+                  arrange(value)
+
+# Examine new data frame
+boston_subset %>% glimpse()
+```
+
+
+
+### `mutate()`
+
+Notice that all of the variables in `boston_subset` are interpreted as numeric by default. This is the correct interpretation for `value`, `crime_rate`, `nitrogen_oxide`, and `rooms`, but `borders_river` is a binary variable, so we should convert it to a factor (i.e., a categorical variable).
+
+We can use the `mutate()` function to do this. `mutate()` is a flexible function that can be used to transform existing variables or create new ones. Here's how it works:
+```{r mutate subset}
+# Convert borders_river to a binary variable and
+#   change nitrogen_oxide to parts per million (instead of parts per 10 million)
+boston_subset_clean <- boston_subset %>%
+                        mutate(borders_river = as.factor(borders_river)) %>%
+                        mutate(nitrogen_oxide = 10*nitrogen_oxide)
+```
+
+Note: Since we kept the same variable names (`borders_river` and `nitrogen_oxide`) inside of `mutate()`, the transformed versions of these variables replace the preexisting ones (i.e., no new columns are added to the data frame). If we had specified new variable names (e.g., `borders_river_new = as.factor(borders_river)`), a new column would be created for the transformed variable.
+
+Two helpful functions that can be used inside of `mutate()`: `if_else()` and `case_when()`. These functions make it easy to create new categorical variables. Here's an arbitrary example where we divide `crime_rate` into categories (first two, then four):
+```{r mutate if_else, eval=FALSE}
+# Split crime rate at its median to create binary variable
+boston_subset_clean %>%
+  mutate(crime_rate = ifelse(crime_rate >= median(crime_rate), "high", "low")) %>%
+  mutate(crime_rate = as.factor(crime_rate)) # %>% count(crime_rate)
+```
+
+```{r mutate case_when, eval=FALSE}
+# Split crime rate by its quartiles to create variable with four categories
+boston_subset_clean %>%
+  mutate(crime_rate = case_when(
+                        crime_rate < quantile(crime_rate, 0.25) ~ "very low",
+                        crime_rate < quantile(crime_rate, 0.5) ~ "low",
+                        crime_rate < quantile(crime_rate, 0.75) ~ "high",
+                        crime_rate >= quantile(crime_rate, 0.75) ~ "very high",
+  )) %>%
+  mutate(crime_rate = as.factor(crime_rate)) # %>% count(crime_rate)
+```
+
+
+
+### `summarize()`
+
+In lecture, you learned a few measures of center and spread that can be used to describe a random variable. The `summarize()` function provides an easy way to compute these for one or more variables in a data frame:
+```{r summarize example 1}
+# Compute quantiles of crime rate
+boston_subset_clean %>%
+  summarize(
+    min = min(crime_rate),
+    q1 = quantile(crime_rate, 0.25),
+    mean = mean(crime_rate),
+    median = median(crime_rate),
+    q3 = quantile(crime_rate, 0.75),
+    max = max(crime_rate)
+  )
+```
+
+```{r summarize example 2}
+# Compute measures of spread for crime rate
+boston_subset_clean %>%
+  summarize(
+    sd = sd(crime_rate),
+    var = var(crime_rate),
+    range = max(crime_rate) - min(crime_rate),
+    iqr = IQR(crime_rate),
+    mean_abs_dev = mean(abs(crime_rate - mean(crime_rate))),
+    median_abs_dev = median(abs(crime_rate - median(crime_rate)))
+  )
+```
+
+`dplyr` also includes a few useful functions that are based on `summarize()` — see [here](https://dplyr.tidyverse.org/reference/summarise_all.html). Here's an example:
+```{r summarize_if}
+# Compute median of all numeric variables
+boston_subset_clean %>%
+  summarize_if(is.numeric, median)
+```
+
+All of the above summaries are for our numeric variables, but you can also apply `summarize()` to categorical variables. If you just want a table though, you can use the `count()` function:
+```{r count}
+# Compute proportion of suburbs in each category
+boston_subset_clean %>%
+  count(borders_river) %>%
+  mutate(proportion = n/sum(n))
+```
+
+Finally, you can apply `summarize()` to multiple groups at the same time (e.g., suburbs that border the river vs. those that don't) by using the `group_by()` function beforehand:
+```{r group_by and summarize}
+# Compute quantiles of crime rate for river suburbs and non-river suburbs
+boston_subset_clean %>%
+  group_by(borders_river) %>%
+  summarize(
+    min = min(crime_rate),
+    q1 = quantile(crime_rate, 0.25),
+    mean = mean(crime_rate),
+    median = median(crime_rate),
+    q3 = quantile(crime_rate, 0.75),
+    max = max(crime_rate)
+  )
+
+# Group by river and compute mean of all other variables by group
+boston_subset_clean %>%
+  group_by(borders_river) %>%
+  summarize_all(mean)
+```
+
+
+
+### `cov()` and `cor()`
+
+In lecture, you also learned about two multivariate summary statistics: the covariance matrix and the correlation matrix. You can compute these matrices using the `cov()` and `cor()` functions:
+```{r cov and cor}
+# Covariance and correlation only make sense for numeric variables,
+#   so we need to drop borders_river
+boston_subset_clean_numeric <- boston_subset_clean %>% select(-borders_river)
+
+# Covariance matrix
+cov(boston_subset_clean_numeric)
+
+# Correlation matrix
+cor(boston_subset_clean_numeric)
+```
+
+What does the correlation matrix tell us about the directions and strengths of the relationships among these variables? Do these directions and strengths match our intuition? For example, which variables have a positive vs. negative correlation with `value`?
+
+
+
+## Visualizing data with `ggplot2`
+
+Insightful visualizations are crucial when you're working with a data set like `Boston` that has lots of variables. You're welcome to use either base `R` or `ggplot2` (or any other packages) to create visualizations in this course. In this section, we'll demonstrate a few of the most common types of plots that you can create with `ggplot2`.
+
+[Here](https://ggplot2.tidyverse.org) is the documentation page for `ggplot2`. You can also check out chapters 3 and 28 of [R for Data Science](https://r4ds.had.co.nz/).
+
+
+
+### Bar plots
+
+We can create a simple bar plot visualize the two groups of `borders_river`, the only categorical variable in our subset:
+```{r bar plot}
+# Simple bar plot without any labels/colors/theme
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river)) +
+    geom_bar()
+
+# Same bar plot but looks nicer
+# Try to identify what each line of code has added to the plot
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river)) +
+    geom_bar(fill = "gray90", col = "steelblue4", lwd = 2) +
+    labs(title = "Bar plot of Charles River indicator variable",
+         x = "Borders the Charles River", y = "Number of suburbs") +
+    lims(y = c(0, 500)) +
+    scale_x_discrete(labels = c("No", "Yes")) +
+    theme_bw() # + coord_flip() will switch from vertical bars to horizontal bars
+```
+
+
+
+### Histograms, box plots, and violin plots
+
+We can create a histogram to examine the sample distribution of any of the numeric variables in our subset. Here's a histogram of `nitrogen_oxide`:
+```{r histogram nitrogen oxide}
+# What's the shape of the histogram?
+boston_subset_clean %>%
+  ggplot(aes(x = nitrogen_oxide)) +
+    geom_histogram(bins = 10, fill = "olivedrab3", col = "black") +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    theme_classic()
+```
+
+
+
+Does nitrogen oxide concentration differ between suburbs that border the Charles River and those that don't? To create side-by-side histograms for these two groups, we can use the `facet_wrap()` function:
+```{r side-by-side histograms}
+# Odd syntax alert: facet_wrap requires a ~
+boston_subset_clean %>%
+  ggplot(aes(x = nitrogen_oxide)) +
+    geom_histogram(aes(fill = borders_river), bins = 10, col = "black") +
+    facet_wrap(~borders_river, labeller = label_both) +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    theme_classic() + theme(legend.position = "none")
+```
+
+We can also create a side-by-side box plot or a side-by-side violin plot. We don't need `facet_wrap()` for these:
+```{r other side-by-side plots}
+# Side-by-side box plot
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river, y = nitrogen_oxide)) +
+    geom_boxplot(aes(fill = borders_river), col = "black") +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    scale_x_discrete(labels = c("No", "Yes")) +
+    theme_classic() + theme(legend.position = "none")
+
+# Side by side violin plot
+boston_subset_clean %>%
+  ggplot(aes(x = borders_river, y = nitrogen_oxide)) +
+    geom_violin(aes(fill = borders_river), col = "black") +
+    labs(x = "Nitrogen oxide concentration (parts per million)",
+         y = "Number of suburbs") +
+    scale_x_discrete(labels = c("No", "Yes")) +
+    theme_classic() + theme(legend.position = "none")
+```
+
+What can we say about the nitrogen oxide concentration in river suburbs vs non-river suburbs?
+
+
+
+### Scatterplots
+
+To visualize the relationship between two numeric variables, we can use the `geom_point()` function to create a scatterplot. Let's examine the relationship between average number of rooms and median value:
+```{r scatterplot}
+# pch controls the shape of the points
+# stroke controls the thickness of the point borders
+# fill is the interior color of the points, and col is the border color
+boston_subset_clean %>%
+  ggplot(aes(x = rooms, y = value)) +
+    geom_point(pch = 5, stroke = 1.5, fill = "gray90", col = "orchid4") +
+    labs(x = "Average number of rooms", y = "Median value") +
+    theme_minimal()
+```
+
+We find that suburbs with a higher average number of rooms tend to have a higher median home value. This makes sense.
+
+Does this relationship differ between suburbs that border the river and those that don't? We can color the points by `borders_river` to find out:
+```{r scatterplot with color}
+# Same thing but colored by river
+boston_subset_clean %>%
+  ggplot(aes(x = rooms, y = value)) +
+    geom_point(aes(col = borders_river),
+               pch = 5, stroke = 1.5, fill = "gray90") +
+    labs(x = "Average number of rooms", y = "Median value") +
+    scale_color_manual(name = "Borders river",
+                       values = c("goldenrod3", "darkblue"), labels = c("No", "Yes")) +
+    theme_minimal()
+```
+
+
+
+### `ggpairs()`
+
+Finally, we'll introduce a cool function in the `GGally` package that creates a matrix of plots of different types. It's called `ggpairs()`.
+
+Here's what it gives us by default when we apply it to `boston_subset_clean`:
+```{r ggpairs, warning=FALSE, message=FALSE, out.width="90%"}
+# install.packages("GGally")
+library(GGally)
+
+boston_subset_clean %>% ggpairs()
+```
+
+`ggpairs()` is a really flexible function with many arguments. You can use `?ggpairs` to read more about it.
+
+
+
+\newpage
+
+# Simple linear regression
+
+We'll focus on two variables in this section: (1) `medv` (median home value, which we studied in the EDA section last week) and (2) `lstat` (low-income status of the population, which we did not analyze last week). We'll use the full `Boston` data set this week, not the subset that we created last week.
+
+If we look at a scatterplot of `lstat` vs `medv`, we see that the variables have a relatively strong negative relationship:
+```{r scatterplot medv vs lstat}
+Boston %>%
+  ggplot(aes(x = lstat, y = medv)) +
+    geom_point(col = "gray60", size = 2) +
+    theme_classic()
+```
+
+Now our goal is to quantify this relationship using simple linear regression. Note that "simple" = "one predictor".
+
+We can fit the model using the `lm()` function ('l' stands for linear and 'm' stands for model):
+```{r slr}
+mod <- lm(medv ~ lstat, data=Boston)
+```
+
+The above code fits the model and stores it in a variable that we've named `mod`.
+
+The first argument in the function call (`medv ~ lstat`) is called a formula. You can think of the ~ as meaning "explained by" or "regressed on".
+
+The above code produces a model that examines the variability in `medv` that is explained by `lstat`. In other words, the model uses `lstat` to predict `medv`.
+
+Now that we have our model, we can inspect the model coefficients using `coef()`:
+```{r coef}
+coef(mod)
+```
+
+We interpret the slope as follows: A one percentage point increase in low-income families is associated with a decrease of $950 in median home value.
+
+You could interpret the intercept to mean that we'd expect a suburb with no low-income families (i.e., `lstat = 0`) to have a median home price of $34,554. (However, we haven't actually observed any suburbs with no low-income families, so in doing so we would run the risk of extrapolation.)
+
+We could also examine the coefficients and some other useful quantities with the `summary()` function:
+```{r summary}
+summary(mod)
+```
+
+The output shows the model formula, quantiles of the residuals, a table of coefficients (with additional statistical information, such as p-values), and some summaries of the model fit (e.g., R-squared).
+
+A couple insights stand out:
+
+1. Based on the $\text{R}^2$ shown above, `lstat` explains 54.4% of the variation in `medv`.
+2. The p-value for `lstat` is almost zero, so we have very high confidence that the slope for the relationship between `medv` and `lstat` is non-zero.
+
+If you inspect the model object further, you'll see that it's actually a list containing 12 items (you can see them all by running `names(mod)` or clicking on mod in the environment panel).
+
+We can extract the list elements using standard list subsetting. For example, we could extract the residuals as follows:
+```{r residuals}
+mod_residuals <- mod$residuals
+head(mod_residuals)
+```
+
+Some of these quantities can also be extracted using special functions like `coef()`, which we saw above. Another such function is `resid()`.
+
+Similarly, you can store the result of `summary(mod)` and access its list elements:
+```{r pvalues}
+mod_summary <- summary(mod)
+mod_summary$coefficients
+```
+
+We can generate confidence intervals for the intercept and slope using the `confint()` function:
+```{r confidence_intervals}
+confint(mod)
+```
+
+And using the `predict()` function, we can generate prediction intervals and confidence intervals for the mean:
+```{r y_intervals}
+Boston_new <- data.frame(lstat=c(5, 20, 35))
+predict(mod, Boston_new, interval="confidence")
+predict(mod, Boston_new, interval="prediction")
+```
+
+The quantities above are predictions of `medv` for specific values of `lstat`; e.g., the first row tells us that the predicted median home value is about $29,800 for suburbs in which only 5% of families are classified as having a low income.
+
+The first column gives a point estimate (best guess) and the remaining columns gives 95% confidence bounds. Notice how the prediction intervals are wider than the corresponding confidence intervals because they include the idiosyncratic (irreducible) suburb-to-suburb error.
+
+We can also visualize the least squares fit by overlaying the regression line on our scatterplot from above:
+```{r scatterplot medv vs lstat with regression line}
+# Here's how to do it in ggplot2:
+Boston %>%
+  ggplot(aes(x = lstat, y = medv)) +
+    geom_point(col = "gray60", size = 2) +
+    geom_smooth(method = "lm", formula = y ~ x,
+                col = "royalblue3", se = FALSE) +
+    theme_classic()
+
+# And here's how to do the same thing in base R:
+plot(medv ~ lstat, data = Boston, col = "gray60", pch = 19)
+abline(mod, col = "royalblue3")
+```
+
+The relationship looks pretty close to linear, although  the left and right ends of the best-fit line appear to be a bit too low.
+
+We can more rigorously assess the quality of the fit using diagnostic plots. We can plot four diagnostic plots in the same grid using the `plot()` function:
+```{r diagnostic_plots}
+par(mfrow=c(2,2)) # This arranges the plots in a 2x2 grid
+plot(mod)
+```
+
+The issue we noticed above is quite prominent in the first two plots; both show evidence the our predictions are too low for extreme values of `lstat`. We'll keep that in mind when we begin considering more nuanced models.
+
+The last two plots use the standardized residuals and leverage. We can calculate these quantities using the `rstandard()` and `hatvalues()` functions, respectively.
+
+As an alternative to standardized residuals, we could also calculate the studentized residuals with the `rstudent()` function.
+
+
+
+\newpage
+
+# Multiple linear regression
+
+In this section, we'll demonstrate how to use multiple linear regression models to explain the variation in `medv`.
+
+The only difference between simple linear and multiple linear regression is that multiple linear regression allows us to use multiple independent variables to predict $y$ (`medv` in our case).
+
+Notice, however, that we are free to choose which predictors (or transformations of predictors) to include in our model. So really the key assumption of linear regression is that the conditional mean function is linear in $\beta$ (the coefficients), not $X$ (the predictors).
+
+We'll illustrate this by expanding our previous model to include a squared term for `lstat`:
+```{r quadratic mod summary}
+# Model summary
+mod_quadratic <- lm(medv ~ poly(lstat, 2), data=Boston)
+```
+
+```{r quadratic scatterplot}
+# Scatterplot
+# ggplot2:
+Boston %>%
+  ggplot(aes(x = lstat, y = medv)) +
+    geom_point(col = "gray60", size = 2) +
+    geom_smooth(method = "lm", formula = y ~ x + I(x^2),
+                col = "royalblue3", se = FALSE) +
+    theme_classic()
+
+# Base R:
+plot(medv ~ lstat, data = Boston, col = "gray60", pch = 19)
+lines(x = sort(Boston$lstat),
+      y = fitted(mod_quadratic)[order(Boston$lstat)],
+      col = "royalblue3")
+```
+
+```{r quadratic diagnostics}
+par(mfrow = c(2, 2))
+plot(mod_quadratic)
+```
+
+Adding just one higher-order term appears to have improved the model pretty substantially. (Exercise: How can we tell?)
+
+Notice that the only change in the model-fitting code is that we added an additional term for `lstat` squared. We did this using the `poly()` function.
+
+There's no reason we need to limit ourselves to models including only `lstat` (or transformations of it) as a predictor. We could include other predictors by listing them after `lstat`, separating them with plus signs.
+
+For example, the following model includes linear terms for both `lstat` and `rm` (which, as we saw last week, is the average number of rooms):
+```{r two_terms}
+mod_two_terms <- lm(medv ~ lstat + rm, data=Boston)
+summary(mod_two_terms)
+```
+
+As a shorthand, we can use a period (.) to fit a model that includes all 12 predictors in the data set:
+```{r all_columns}
+mod_all <- lm(medv ~ ., data=Boston)
+summary(mod_all)
+```
+
+Using the above model, we see that many of the variables have statistically significant partial associations with `medv`. In particular, the following variables have statistically significant **negative** partial associations with `medv`:
+
+- `crim`: Per capita crime rate by town
+- `nox`: Nitrogen oxides concentration (parts per 10 million)
+- `dis`: Weighted mean of distances to five Boston employment centers
+- `tax`: Full-value property-tax rate per $10,000
+- `ptratio`: Pupil-teacher ratio by town
+- `lstat`: Lower status of the population (percent)
+
+And the following have statistically significant **positive** partial associations:
+
+- `zn`: Proportion of residential land zoned for lots over 25,000 sq.ft
+- `chas`: Charles River dummy variable (= 1 if tract bounds river; 0 otherwise)
+- `rm`: Average number of rooms per dwelling
+- `rad`: Index of accessibility to radial highways
+
+We can also include categorical variables in our model. For instance, suppose we wanted to treat `rad` as a categorical variable. We could fit a linear model with `lstat` and `rad` as follows:
+```{r rad_model}
+mod_rad <- lm(medv ~ lstat + as.factor(rad), data=Boston)
+summary(mod_rad)
+
+# Equivalent:
+# Boston_updated <- Boston %>%
+#                     mutate(rad = as.factor(rad))
+# mod_rad <- lm(medv ~ lstat + rad, data = Boston_updated)
+# summary(mod_rad)
+```
+
+Exercise: How would we interpret the coefficients of the `rad` categories?
+
+
+
+## Adding interaction terms
+
+Another way to make the model more flexible is to include interactions between the variables.
+
+Separating two variables with a colon (e.g., `lstat:rm`) includes an interaction, and separating them with an asterisk (e.g., `lstat*rm`) includes the main effects and interaction. So the following two models are equivalent:
+```{r interactions}
+mod_interact <- lm(medv ~ lstat + rm + lstat:rm, data=Boston)
+mod_interact2 <- lm(medv ~ lstat*rm, data=Boston)
+```
+
+```{r interactions summary}
+summary(mod_interact2)
+```
+
+The above syntax also works when we want to include interactions involving categorical variables.
+
+
+
+\newpage
+
+# Exercises
+
+## Problem 1
+
+**There's no reason to restrict ourselves to polynomials of degree 2 (quadratic functions) as we explore the relationship between `medv` and `lstat`.**
+
+**One way of selecting the 'optimal' degree polynomial is to perform an ordered forward selection process, adding polynomial terms until additional terms offer no benefit (according to your choice of criterion).**
+
+**Perform this process and print a summary of your final model. What is the highest polynomial term in the model you selected?**
+```{r}
+while (flag == TRUE) {
+  deg <- deg + 1
+  pval <- summary(lm(med ~ poly(lstat, deg), data = Boston))$coefficient[,4]
+  n_sign <- sum(pval < 0.05)
+  if (n_sign < deg + 1) {
+    
+  }
+}
+```
+
+**Hint: One reasonable approach is to keep adding polynomial terms until they are no longer statistically significant at the 0.05 significance level.**
+
+
+
+\newpage
+
+## Problem 2
+
+**Fit a model using only `chas` and `lstat` as predictors.**
+
+**Treat `chas` as a categorical variable and allow the coefficient (slope) for `lstat` to vary for each level of `chas`.**
+
+**Create a plot below that shows the regression line for each level of `chas`.**
+
+
+
+

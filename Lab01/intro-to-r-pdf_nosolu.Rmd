@@ -1,0 +1,791 @@
+---
+title: "Introduction to R and R Markdown"
+author: "GSI Team"
+date: "Janurary 11, 2024"
+output:
+  # always_allow_html: true
+  bookdown::pdf_document2:
+    toc: yes
+always_allow_html: true
+---
+
+```{r installPackages, echo=FALSE, include=FALSE, message=FALSE}
+# This just checks if students need to install some packages that they might 
+# not have.
+if (!require(learnr)) 
+  install.packages("learnr", repos = "http://cran.us.r-project.org")
+
+if (!packageVersion("learnr") == "0.11.2") 
+  install.packages("learnr", repos = "http://cran.us.r-project.org")
+
+if (!require(tidyverse)) 
+  install.packages("tidyverse", repos = "http://cran.us.r-project.org")
+
+if (!require(glmnet)) 
+  install.packages("glmnet", repos = "http://cran.us.r-project.org")
+
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = "", prompt = TRUE)
+knitr::opts_chunk$set(out.width="65%", out.height="65%", fig.align="center") 
+```
+
+# Logistics
+
+* Format of HW and report - pdf/html rendered from R Markdown file (all code visible with `echo=TRUE`).
+* Enroll in Gradscope - where HWs are graded.
+* Communication only through piazza,
+	* Responses are expected on Wed and Thu evening;
+	* No late homework, other exceptions direct to Prof.Snigdha Panigrahi.
+* Office hours start from next week. You can go to any GSIs' office hours. 
+
+| Name                  | Time                            |
+|:----------------------|--------------------------------:|
+| Tim White       |      MonWed 9:00 am - 10:00 am |
+| Soham Bakshi     |     TueThu 1:00 om - 2:00 pm |
+| Yidan Xu          |    TueThu 6:00 pm - 7:00 pm |
+
+
+
+# Introduction to R
+
+## Prerequisites
+
+A guide to installing `R` and RStudio can be found [here](https://rstudio-education.github.io/hopr/starting.html).
+
+## What is `R`?
+
+`R` is both a programming language and software environment for statistical computing. The base language provides many built-in features for numerical computing, statistics, and graphics; many packages extend its capabilities to more specific usages.
+
+It is an **interpreted** programming langauge and therefore does not require compilation to run. Using `R` commands must be done within a `R` session which contains loaded packages and stores environment variables:
+
+```{r session}
+sessionInfo()
+```
+
+We'll work with `R` in interactive mode.
+The interactive mode works in a sequential input/output way where the user is prompted to enter a command (after the `>` token), then the session interprets the command and returns an output. In this `Markdown` output, inputs are in grey boxes and the corresponding output will be in the following white box:
+
+```{r test1}
+2 + 2
+```
+
+```{r test3}
+1/2
+```
+
+Multiple commands are typically separated by a new line, but it is also possible to separate commands using a semicolon `;`:
+```{r multiple}
+2 + 2
+4 - 3
+```
+
+Comments can be inserted using `#`:
+```{r comment}
+# example
+# some comment taking a full line
+2 + 2 # an end of line comment
+```
+
+
+# R Markdown
+
+I highly recommend downloading and saving this [R Markdown Cheatsheet](https://www.rstudio.com/wp-content/uploads/2015/02/rmarkdown-cheatsheet.pdf) so that you can consult it when writing up your homework solutions.
+
+## Introduction to R Markdown
+
+R Markdown is a format that allows you to combine code, text, and math symbols/equations all in one document. This whole document was written in R Markdown.
+
+To create an R Markdown document, go to File > New File > R Markdown. Or, you can copy this file and use it as a template (recommended).
+
+You can see text and code interspersed. The grey chunks you see are called __code chunks__. To insert a code chunk, put your cursor where you want it, then click Code -> Insert Chunk.
+Alternatively, you can use a keyboard shortcut (Ctrl + Alt + I / Cmd + Option + I).
+
+There are many *options* for code chunks that you might find useful. 
+Some common ones are `echo=FALSE` (does not print the code chunk in the output), `eval=FALSE` (does not run the code in the chunk), and `results='hide'` (runs the code but does not print its output).
+
+```{r test2, results='hide', echo=FALSE}
+2+2
+```
+To see the output of your R Markdown document, click `Knit` to make a pdf (or HTML) file.
+
+## Basic Formatting in R Markdown
+
+For the most part, text is just text. You can just type as you ordinarily would.
+
+### Paragraph Breaks and Forced Line Breaks
+
+To insert a break between paragraphs, include a single completely blank line.
+
+To force a line break without starting a new paragraph, put __two__ blank  
+spaces at the end of a line.
+
+### Headers
+
+The character `#` at the beginning of a line means this line is a section header. The number of `#`s indicates whether it is for section, sub-section,
+sub-sub-section, etc. 
+
+
+### Bullet Lists
+* Each item in the list starts with a `*` (asterisk) character, or a single dash (`-`).
+* Each item begins on a new line.
+- option 1
+
+
+## Writing math in R Markdown
+
+Often your homework will include computational/programming questions as well as theoretical exercises. 
+RMarkdown allows you to combine all of your responses in one document and easily generate a nice looking PDF. 
+You can use the same commands as you would in LaTeX to type math in RMarkdown.
+
+As an example, I will derive the solution to the ordinary least squares (OLS) problem. $\sqrt{30}$.
+
+Simple linear regression: find $\alpha, \beta$ which minimize $\frac{1}{n}\sum_{i = 1}^n (y_i - \alpha - \beta x_i)^2$.
+
+Differentiate the objective function with respect to $\alpha$:
+
+$$
+\begin{aligned}
+\frac{\partial}{\partial \alpha} \frac{1}{n}\sum_{i = 1}^n (y_i - \alpha - \beta x_i)^2 &= \frac{1}{n}\sum_{i = 1}^n \frac{\partial}{\partial \alpha} (y_i - \alpha - \beta x_i)^2 \\
+&= \frac{1}{n}\sum_{i = 1}^n -2(y_i - \alpha - \beta x_i).
+\end{aligned}
+$$
+
+Differentiate with respect to $\beta$:
+
+$$
+\begin{aligned}
+\frac{\partial}{\partial \beta}\frac{1}{n} \sum_{i = 1}^n (y_i - \alpha - \beta x_i)^2 &= \frac{1}{n}\sum_{i = 1}^n \frac{\partial}{\partial \beta} (y_i - \alpha - \beta x_i)^2 \\
+&= \frac{1}{n} \sum_{i = 1}^n -2x_i(y_i - \alpha - \beta x_i).
+\end{aligned}
+$$
+
+Setting both quantities to 0, we obtain
+
+$$
+\begin{aligned}
+\frac{1}{n}\sum_{i = 1}^n y_i - \alpha - \beta x_i = 0 \text{ and }\frac{1}{n} \sum_{i = 1}^n x_i (y_i - \alpha - \beta x_i) = 0.
+\end{aligned}
+$$
+
+This results in 
+
+$$
+\begin{aligned}
+\hat{\alpha} = \bar{y} - \beta \bar{x},
+\end{aligned}
+$$
+
+where $\bar{x} = \frac{1}{n} \sum_{i = 1}^n x_i$.
+
+To find $\hat{\beta}$, plug in the value for $\hat{\alpha}$.
+
+$$
+\begin{aligned}
+0 &= \frac{1}{n} \sum_{i = 1}^n x_i(y_i - \alpha - \beta x_i) \\
+ &= \frac{1}{n} \sum_{i = 1}^n y_i x_i - (\bar{y} - \beta \bar{x})\frac{1}{n}\sum_{i = 1}^n x_i - \beta \frac{1}{n} \sum_{i = 1}^n x_i^2.
+\end{aligned}
+$$
+
+Rearranging terms we get
+$$
+\begin{aligned}
+\frac{1}{n} \sum_{i = 1}^n (y_i x_i - \bar{y}x_i) - \beta \frac{1}{n} \sum_{i = 1}^n (x_i^2 - \bar{x}x_i) = 0.
+\end{aligned}
+$$
+
+This gives $\hat{\beta} = \frac{\sum_{i = 1}^n x_i (y_i - \bar{y})}{\sum_{i = 1}^n (x_i - \bar{x})^2}$.
+
+## Other features of R Markdown
+
+### Tables
+If you want to include a table in an R Markdown document, I recommend using an [online table generator](https://www.tablesgenerator.com/markdown_tables).
+
+A sample table is below:
+
+| Column 1   |      Column 2      |  Column 3 |
+|----------|:-------------:|------:|
+| col 1 is |  left-aligned | $1600 |
+| col 2 is |    centered   |$12 |
+| col 3 is | right-aligned |$1 |
+
+### Images
+
+You can also include images in R Markdown documents. If you handwrite + scan your answers to non-programming homework questions, this is an easy way to include them in your final document.
+
+To include an image, use the following syntax:
+`![Caption](/path/to/file/on/your/computer/image.jpg)`
+
+Here is an example.
+![Course image from Canvas](images/course-image.png){width=25%}
+
+### Links
+
+If you want to include a hyperlink in your document, use this syntax: `[Text](Link to website)`.
+
+
+# Introduction to R Operations
+
+## Basics
+
+### Variable Assignment
+
+To assign a value to a variable you can use either `=` or `<-`:
+
+```{r assign}
+x = 1
+y <- 2
+x;y
+```
+
+### Naming Conventions
+
+Variable names are subject to the following rules:
+
+- Can use characters and numbers and some special characters (`_`, `.`);
+- Cannot start with a number nor an underscore (starting with a period is often reserved for more advanced usage, but nothing prevents you from doing it);
+- Names are case sensitive.
+
+There are no widely accepted naming conventions, but here are some examples you could use:
+
+- `period.separated`
+- `underscore_separated`
+- `lowerCamelCase`
+- `UpperCamelCase`
+
+## Variable Types
+
+To get the type of a variable:
+
+```{r type}
+class(1)
+```
+
+### Simple Types
+
+Integers are treated as floating point numbers:
+```{r num}
+class(1)
+class(-2.5)
+```
+You can force `R` to store integers as integers using `L` (there is not much use to it, however):
+```{r int}
+class(1L)
+```
+There are also Boolean variables:
+```{r bool}
+class(TRUE); class(F)
+```
+Characters are strings:
+```{r string}
+class("c"); class("my string")
+```
+
+### Structured Types
+
+#### Vectors
+Vectors are 1-dimensional arrays where each element can be of any simple type; they are constructed using the `c(.)` syntax; the class of a vector will be the common type of each element. 
+
+Elements may be accessed by their position (in `R`, array indexing starts at 1):
+```{r vector_access}
+x = c(1, 2, 3)
+x[2]
+```
+Vectors can also be sliced/indexed by a vector of positions or by a truth vector:
+```{r vector_slice}
+x[c(1, 3)]
+x[c(T, F, T)]
+x[x > 1]
+```
+Some functions also allows you to initialize specific vectors:
+```{r vector_init}
+1:5
+seq(from=4, to=7, by=2)
+rep(1, times=5)
+```
+You can also name the entries:
+```{r vector_named}
+c(a=1, b=2, c=3)
+names(x) = c("A", "B", "C")
+x
+```
+
+#### Matrices
+Matrices are similar to vectors except that they have dimensions and slicing can be done row-/column-wise:
+```{r matrix}
+M = matrix(data=1:12, nrow=3, ncol=4, byrow=T)
+M
+dim(M)
+M[11] # vector indexing is column-wise
+M[2, 4] # element selection
+M[3, ] # row selection
+M[, 2] # column selection
+M[, 2:3] # column slicing
+M[1:2, 3:4] # double slicing
+M[M > 6] # boolean selection returns a vector
+```
+You can also name rows and columns:
+```{r matrix_names}
+colnames(M) = c("A", "B", "C", "D")
+rownames(M) = c("a", "b", "c")
+M
+M[3, 3]
+M[1:2, 3:4]
+```
+You can initialize specific matrices as follows:
+```{r matrix_init}
+matrix(0, nrow=2, ncol=3)
+diag(4)
+```
+
+
+#### Lists
+List can contain any number of element, each of which can by of any type---even structured types such as arrays and other lists. By default, the list keys are integer starting from 1, but names can be used. When named are used, elements can be accessed by position `my_list[[integer]]` or by name with `my_list[["name"]]` or `my_list$name`.
+```{r list}
+default_list = list(1, c(3, 5), "a", list(1, "b"))
+default_list
+default_list[[3]]
+named_list = list(a=1, b=list(1, 2), c="a")
+named_list
+named_list[[2]]
+named_list[["c"]]
+named_list$c
+```
+
+#### Data Frames
+A data frame is a mix between a matrix and a list of vectors. It will behave sometimes as one or the other. A given column must be of a single type (list of vector behavior).
+```{r df}
+data = matrix(1:12, 3, 4)
+df = data.frame(data) # instantiation from matrix
+df
+df2 = data.frame(X=1:3, Y=3:5, Z=5:7) # instantiation by list of vectors
+df2
+dim(df) # matrix behavior
+length(df) # list behavior
+names(df) # list behavior
+colnames(df) # matrix behavior
+rownames(df) # matrix behavior
+df[, 1] # matrix behavior
+df[df$X3 > 7, ] # matrix behavior
+df[3] # array of vector, unintuitive behavior
+subset(df, X2 > 4) # subset rows by truth array
+df[order(df$X1, decreasing=T), ] # order by column "X1"
+```
+Adding columns can be done as adding an item to the list of vectors or by concatenating two data frames:
+```{r df_add_cols}
+df$X5 = 20:22
+df
+df2 = data.frame(X6=30:32)
+cbind(df, df2)
+```
+Adding rows can be done using `rbind()`:
+```{r df_add_rows}
+df1 = matrix(1:12, 3, 4)
+df2 = matrix(1:8, 2, 4)
+df1
+df2
+rbind(df1, df2)
+
+```
+
+
+## Mathematical Operations
+
+### Element-wise Operations and Functions
+
+Inline mathematical operations act on scalars, vectors, matrices and arrays element-wise. Here are the various element-wise operations:
+
+| Operator | Description |
+| -------: | :---------- | 
+| `x + y`  | Addition    |
+| `x - y`  | Subtraction    |
+| `x * y`  | Multiplication    |
+| `x / y`  | Division    |
+| `x ^ y` or `x ** y`  | Exponentiation    |
+| `x %% y`  | Modulus    |
+| `x %/% y`  | Integer division    |
+
+Similarly, logical operators act element-wise:
+
+| Logical operator | Description |
+| -------: | :---------- | 
+| `x < y`  | Less than    |
+| `x <= y`  | Less than or equal    |
+| `x > y`  | Greater than    |
+| `x >= y`  | Greater than or equal    |
+| `x == y`  | Equal    |
+| `x != y`  | Not equal    |
+
+For `x` and `y` Boolean, we have:
+
+| Logical operator | Description |
+| -------: | :---------- | 
+| `!x`  | Negation    |
+| `x | y`  | Logical OR    |
+| `x & y`  | Logical AND    |
+
+Common mathematical functions are also available and act element-wise
+
+| Function | Description |
+| -------: | :---------- | 
+| `abs(x)`  | Absolute value    |
+| `log(x, base=y)`  | Logarithm    |
+| `exp(x)`  | Exponential    |
+| `sqrt(x)`  | Square root    |
+| `sin(x)`, `cos(x)`, ...  | Trigonometric functions    |
+
+It is important to mention that when `x` and `y` do not have the same dimension, `R` will still perform element-wise operations by repeating either `x` or `y` accordingly, but the behavior may not be what is expected sometimes, so keep an eye on the output!
+
+### Matrix Operations
+You can transpose a matrix using `t()`
+```{r transpose}
+M = matrix(1:6, 2, 3)
+M
+t(M)
+```
+You can extract the diagonal using `diag` (notice the overloading of `diag`)
+
+```{r diag}
+M = matrix(1:9, 3, 3)
+M
+diag(M)
+```
+We can compute inverse of a matrix, its eigen-decomposition, and its SVD:
+```{r inverse}
+M = matrix(c(2, 1, 1, 2), 2, 2)
+M
+solve(M)  # inverse
+eigen(M)  # eigen-decomposition
+svd(M)    # SVD
+```
+Matrix multiplication is done with `%*%`
+
+```{r matmul}
+M = matrix(1:4, 2, 2)
+N = matrix(1:4 - 2, 2, 2)
+M; N
+M %*% N
+```
+
+Note that vectors are considered to be row or column vectors depending on the context:
+
+```{r vec}
+v = c(1, 2)
+M = matrix(1:4, 2, 2)
+v %*% M
+M %*% v
+```
+
+Common products
+```{r inner}
+M = matrix(1:4, 2, 2)
+N = matrix(1:4 - 2, 2, 2)
+M; N
+crossprod(M, N) # equivalent to t(M) %*% N, inner product
+tcrossprod(M, N) # equivalent to M %*% t(N), outer product
+```
+
+## Statistical Functions
+
+### Statistics
+
+| Function | Description |
+| -------: | :---------- | 
+| `mean(x)`  | Mean    |
+| `var(x)`  | Variance    |
+| `cov(X)`  | Covariance    |
+| `cor(X)`  | Correlation    |
+| `sd(x)`  | Standard deviation    |
+| `median(x)`  | Median    |
+| `quantile(x, q)`  | Quantiles    |
+| `range(x)`  | Range    |
+| `min(x)`  | Minimum    |
+| `max(x)`  | Maximum    |
+
+### Distributions
+
+For many common distributions, the `stats` package (loaded automatically) implements PDFs, CDFs, quantile functions, sampling. For a distribution `<dist>`:
+
+| Function | Description |
+| -------: | :---------- | 
+| `d<dist>(x)`  | Density at `x`   |
+| `p<dist>(q)`  | Distribution at `q`    |
+| `q<dist>(p)`  | Quantiles at probability `p`   |
+| `r<dist>(n)`  | IID sample of size `n`    |
+
+Available distributions (all parameters can be specified as arguments) include
+
+| Name | Distribution |
+| -------: | :---------- | 
+| `binom`  | Binomial |
+| `chisq`  | Chi-squared  |
+| `exp`  | Exponential  |
+| `f`  | F |
+| `norm`  | Normal |
+| `pois`  | Poisson |
+| `t`  | Student's t |
+| `unif`  | Uniform |
+
+Simply prepend `d`, `p`, `q` or `r` to those strings to get the corresponding functions.
+
+## Functions
+
+### Calling Functions
+
+Calling functions in `R` follows the standard notation `function_name(arg1, arg2, ...)`. Some arguments may be required, others may be optional. For example,
+```
+dnorm(x, mean = 0, sd = 1, log = FALSE)
+```
+gives the density of a normal distribution at `x`, which is a required argument. If `mean` is not supplied, it is assumed to be `0`.
+
+### Writing Functions
+Defining a function goes as follows:
+```
+foo = function(x, y, z=0, ...){
+  # do stuff using the arguments
+  return(something)
+}
+```
+Here, `x` and `y` are required arguments and `z` is optional. The `...` place-holder means that additional arguments may be passed.
+
+In `R` the global environment is accessible within functions so you can use variables defined outside your function (though this is not a good practice). Variable defined inside a function only exist in the scope of the function and are therefore not accessible from outside the function.
+
+### Lambda Functions
+
+In some cases, it is not necessary to store the function (when it is used as an argument to another function, for example). The syntax is the same, i.e., `function(x){expr}`. Note that the curly braces are optional and can be omitted for simple expressions.
+```{r func}
+(function(x) x + 2)(3)
+```
+
+## Loops 
+
+For loops
+```{r for}
+for(i in seq(5)){
+  print(i)
+}
+```
+While loops
+```{r while}
+i = 0
+while(i < 3){
+  i = i + 1
+  print(i)
+}
+```
+
+In place of a loop, we can often use functions applied to elements of a structured type (see also `apply`, `lapply`, `replicate`, `outer`, etc.):
+
+```{r apply}
+sapply(1:5, function(i) i ^ i)
+```
+This is particularly useful when applying some function to all columns of a data frame:
+```{r appldf}
+df = data.frame(X=1:5, Y=3:7, Z=5:9)
+df
+sapply(df, mean)
+```
+
+## Conditionals
+If/Else statements:
+
+```{r if}
+x = 4
+if(x > 5){
+  print("a")
+} else if (x == 4){
+  print("b")
+} else {
+  print("c")
+}
+ifelse(x > 5, "a", "b")
+```
+
+In the conditional statements, you can create complex conditions using logical AND (`&&`) or logical OR (`||`). Note that the element-wise equivalent (`&` or `|`) will also work if all conditions are scalar, but will raise an error otherwise. You can aggregate vectors of Boolean with `any()` or `all()` depending on the desired behavior.
+
+## Plotting
+
+[See this tutorial](https://intro2r.com/graphics-base-r.html) for a simple guide to building plots in base `R`.
+For very simple uses, this is usually all you need. 
+However, you might need to make more complicated plots for your homework or project, and for that I recommend using `ggplot`.
+I'll give some examples of plotting in `ggplot` below using the famous iris dataset.
+
+```{r prelims, results='hide', warning=FALSE, message=FALSE}
+library(tidyverse)
+library(ggplot2)
+```
+
+```{r load_iris}
+data(iris)
+summary(iris)
+```
+
+### Scatterplot
+
+The simplest way to get a scatterplot is to use the `qplot` function, which is very similar to `plot` in base `R`
+```{r scatter}
+qplot(iris$Sepal.Length, iris$Sepal.Width)
+plot(iris$Sepal.Length, iris$Sepal.Width)
+```
+
+The "correct" (`ggplot`) way to get a scatterplot is as follows
+
+```{r ggscatter}
+scattered = ggplot(data=iris)
+scattered + 
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width))
+```
+
+Note we can change the color of the point for all points, or based on another variable
+
+```{r ggscatter_color}
+scattered = ggplot(data=iris)
+scattered + 
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width, color=Species))
+scattered + 
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width, color=Petal.Length))
+scattered + # notice the position of color argument
+  geom_point(aes(x=Sepal.Length, y=Sepal.Width), color="blue")
+```
+
+### Histogram
+
+We can also make histograms
+
+```{r gghist}
+ggplot(data=iris) + 
+  geom_histogram(aes(x=Sepal.Length))
+```
+
+`ggplot` is very flexible
+
+```{r ggtheme}
+ggplot(data=iris) + 
+  geom_histogram(aes(x=Sepal.Length, fill=Species)) + theme_classic()
+```
+
+### Boxplot
+
+```{r box}
+ggplot(data=iris) + 
+  geom_boxplot(aes(Species, Sepal.Width))
+```
+
+### More plotting
+
+You're strongly encouraged to consult [R for Data Science](https://r4ds.had.co.nz/) if you're interested in learning more about using `ggplot`.
+
+## Data manipulation
+
+You likely won't need to do too much data manipulation in Stats 415, but I've included a few examples below using `dplyr`.
+
+`select` allows us to select specific columns from a data frame, and `head(x)` shows the first `x` entries of the table. 
+
+```{r select}
+# notice how the pipe operator %>% can be used to chain operations
+iris %>% select(Sepal.Length, Sepal.Width) %>% head(3)
+```
+
+We can also filter the data (select rows)
+```{r filter}
+iris %>% filter(Species=="setosa") %>% head(3)
+```
+
+The `arrange` function is used to order data by the value of a column
+
+```{r arrange}
+iris %>%  # it's a good idea to put each operation on its own line
+  filter(Species=="setosa") %>% 
+  arrange(Sepal.Length) %>% 
+  head()
+```
+
+We can group by variables and compute summary statistics
+```{r groupby}
+iris %>% 
+  group_by(Species) %>%
+  summarise(avg_sl=mean(Sepal.Length), 
+            med_sw=median(Sepal.Width)) %>%
+  arrange(desc(med_sw)) # desc() to sort in descending order
+```
+
+There is much more to `dplyr` than I am showing here, and I encourage you to explore the R for Data Science reference for more information if you're interested.
+
+## Packages
+Installing and loading:
+```{r packages}
+# install.packages("glmnet")
+library(glmnet)
+```
+
+## Miscellaneous
+
+String manipulation with `paste`: 
+```{r paste}
+paste("X", 1:5, sep="_")
+```
+
+Fixing the RNG for replicability:
+```{r seed}
+set.seed(1)
+rnorm(1)
+set.seed(10)
+rnorm(1)
+set.seed(1)
+rnorm(1)
+```
+
+
+# Exercises 
+
+## Question 1
+
+Generate 1000 samples from a Beta(3, 1) distribution. Compute the mean and variance of the samples. Then create a histogram of the samples.
+
+SOLUTION:
+
+```{r q1_soln}
+
+```
+
+
+## Question 2
+
+Write a function which takes an integer $p$ as its argument and which returns a symmetric $p \times p$ matrix whose entries are generated from a Normal(0, 1) distribution.
+Test your function with $p = 3$.
+
+*Hint:* to make the matrix symmetric, you may find the functions `upper.tri` and `lower.tri` useful, or you can use a for loop.
+
+SOLUTION:
+```{r q2_soln}
+
+```
+
+
+## Question 3
+
+Consider a random variable $X$ with probability density function
+
+$$ 
+f(x) = \frac{1}{4}x^3, \quad x \in [0, 2].
+$$
+Compute its expected value. 
+
+SOLUTION:
+$$
+\begin{aligned}
+\mathbb{E}[X] &= \int_0^2 x f(x) dx \\
+&= \int_0^2 \frac{1}{4}x^4 dx \\
+&= \frac{1}{20} x^5 \big|_0^2 \\
+&= \frac{8}{5}.
+\end{aligned}
+$$
+
+Challenge: how can we generate random samples of $X$?
+
+SOLUTION:
+Use inverse transformation sampling.
+```{r challenge_soln}
+
+```
